@@ -109,3 +109,12 @@
     font-size: 16px;
   }
 }
+.spot-guidance {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  padding: 12px 0;
+}
+.spot-guidance strong {
+  color: var(--green);
+}

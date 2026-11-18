@@ -105,6 +105,9 @@
         height="200"
         fill="#426a93"
       />{/if}
+    {#if layout.id === 'triangle-three-spot' || layout.id === 'vertical-three-spot'}
+      <rect x="-102" y="-102" width="204" height="204" rx="2" fill="#ffffff" />
+    {/if}
     {#each layout.centers as center}
       <g
         class="scoring-face"
@@ -119,16 +122,38 @@
             stroke-width=".65"
           />
         {/each}
-        {#if round.scores.includes('X')}<path
+        {#if round.family === 'usaa-indoor' && layout.id === 'single'}
+          <circle
+            r={round.innerTen ? 10 : 5}
+            fill="none"
+            stroke="#171717"
+            stroke-width=".65"
+          />
+        {/if}
+        {#if round.family.startsWith('usaa-')}
+          {@const cross = 40 / (layout.boardDiameterCm * layout.radius)}
+          <path
+            d={`M${-cross} 0h${cross * 2} M0 ${-cross}v${cross * 2}`}
+            stroke="#171717"
+            stroke-width=".4"
+          />
+        {/if}
+        {#if round.scores.includes('X') && !round.family.startsWith('usaa-')}<path
             d="M-2-2 2 2 M2-2-2 2"
             stroke={round.rings[0].stroke}
             stroke-width=".65"
           />{/if}
         {#each round.rings as ring, i}{#if ring.score !== 'X'}<text
-              x={((round.rings[i - 1]?.radius ?? 0) + ring.radius) * 50}
+              x={round.family === 'usaa-indoor' &&
+              layout.id === 'single' &&
+              !round.innerTen &&
+              i === 0
+                ? 7.5
+                : ((round.rings[i - 1]?.radius ?? 0) + ring.radius) * 50}
               y="2"
               text-anchor="middle"
-              fill={ring.fill === '#fafbf5' ? '#333' : '#fafbf5'}
+              fill={ring.textColor ??
+                (ring.fill === '#fafbf5' ? '#333' : '#fafbf5')}
               font-size="5">{ring.score}</text
             >{/if}{/each}
       </g>{/each}

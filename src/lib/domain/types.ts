@@ -28,6 +28,7 @@ export interface TargetRing {
   score: Score
   fill: string
   stroke: string
+  textColor?: string
 }
 export interface RoundDefinition {
   targetFace?: TargetFace
@@ -35,7 +36,16 @@ export interface RoundDefinition {
   stations?: Station[]
   id: string
   name: string
-  family: 'indoor' | 'field' | 'hunter' | 'animal' | 'custom'
+  family:
+    | 'indoor'
+    | 'field'
+    | 'hunter'
+    | 'animal'
+    | 'custom'
+    | 'usaa-indoor'
+    | 'usaa-outdoor'
+  innerTen?: boolean
+  scoreEnd?: (arrows: (Arrow | null)[]) => (Arrow | null)[]
   ends: number
   arrowsPerEnd: number
   maxArrowScore: number
@@ -47,7 +57,12 @@ export interface RoundDefinition {
   scorePosition: (position: Position, shaftDiameterMm: number) => Score
 }
 
-export type TargetFaceId = 'single' | 'five-spot' | 'four-face'
+export type TargetFaceId =
+  | 'single'
+  | 'five-spot'
+  | 'four-face'
+  | 'triangle-three-spot'
+  | 'vertical-three-spot'
 export interface TargetFace {
   id: TargetFaceId
   label: string

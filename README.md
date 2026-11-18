@@ -41,6 +41,8 @@ Scores are stored in each browser, not on GitHub. To move scores from localhost 
 - Automatic light/dark appearance follows the device setting, including live changes. Dark mode uses charcoal/teal surfaces and mint accents; official target colors remain unchanged.
 
 - NFAA Indoor 300: 12 ends × 5 arrows at 20 yards, with selectable 40 cm single-spot or five-spot faces.
+- USA Archery Indoor 600 (20 × 3) and double-round 1200 (40 × 3) at 18 meters. Recurve/Barebow uses the 4 cm outer 10; Compound uses the 2 cm inner 10. Choose a 40 cm single, triangle triple, or vertical triple practice face. Indoor statistics count 10s and 9s, without X scoring.
+- USA Archery Outdoor 720 (12 × 6), using senior presets: Recurve 70 m / 122 cm, Barebow 50 m / 122 cm, and Compound 50 m / 80 cm six-ring face. X counts as 10 points and is included in both 10 and X counts. The cropped Compound face has a 48 cm scoring diameter and scores 5–10/X/Miss.
 - NFAA Field: full 28-target rounds or 14-target practice units, four arrows per target; standard and Professional scoring options. Adult course layouts include the fan and three walk-ups. Choose each unscored target's layout to match your course; unused layouts swap within the unit to preserve its composition. Scored layouts are locked.
 - Custom round builder: name, 1–100 ends, 1–12 arrows per end, distance/unit, 10–200 cm face, Indoor/Field scoring patterns or 1–10 equal-width scoring rings with optional X tracking. Custom settings are saved with the session and offered in the dropdown for reuse while that session remains in history.
 - Round-specific score buttons, running totals, X counts, averages including misses, and a complete scorecard with the correct arrow columns and maximum score. Field scorecards include distances and face sizes.
@@ -54,6 +56,10 @@ Scores are stored in each browser, not on GitHub. To move scores from localhost 
 The Indoor five-spot layout has five 16 cm circles on a 40 cm face. Each contains 4/8/12/16 cm rings, scored X/5/4/4, with X worth 5. Multiple arrows may land in any spot; gaps are misses even when the paper is blue. Field multiple-face layouts retain the prescribed individual face diameter for the course station; they do not crop away the outer scoring zones. Plot positions use normalized board coordinates, and shaft contact and 1 mm adjustments use the physical board scale. Custom five-spot patterns scale with the configured board diameter and are labeled accordingly.
 
 ## Rules verified before implementation
+
+USA Archery formats checked November 17, 2026 against the [2026 Indoor Nationals format](https://www.usarchery.org/resources/2026-usa-archery-indoor-nationals-format-and-rules-101025144125.pdf), [USA Archery 720 event format](https://www.usarchery.org/events/event-information/50133), [World Archery target disciplines](https://www.worldarchery.sport/sport/disciplines/target-archery), [Book 2 target specifications](https://extranet.worldarchery.sport/documents/index.php/Rules/Rule_Book_versions/2026-08-15/EN/EN-Book_2_-_2026-08-15_Version.pdf), and [Book 3 scoring](https://extranet.worldarchery.sport/documents/index.php/?doc=7626&inline=1). Indoor Nationals combines two 60-arrow rounds. Its 2026 face choices are single or triangle; vertical triples are labeled practice. Fixed pins uses outer-10 scoring. JOAD youth 60 cm faces, age-specific distances, elimination matches, and shoot-offs are outside these initial presets.
+
+USA Archery triple spots retain zones 6–10 in a 20 cm scoring circle with centers 22 cm apart on white paper. When multiple plotted arrows share a spot, only the lowest scores; others become misses. Raw positions/values remain intact so editing, undo, reloading, and import recalculate the penalty. Button-only entries represent final judged scores because they have no spot coordinates. Full single indoor faces show both 10-ring boundaries, while triples show the selected bow's 10-ring. Outdoor X rings have half the diameter of the 10 ring. Digital colors approximate the specified yellow, red, light blue, black, and white.
 
 Reviewed November 11, 2026 against the [official NFAA Constitution & By-Laws, Article VI.E](https://nfaausa.com/about/constitution/official-nfaa-rounds) and [NFAA Range Guidelines & Round Summaries, section I.D](https://nfaausa.com/files/nfaa-range-guidelines-and-round-summaries-160223230435.pdf).
 
@@ -71,6 +77,8 @@ Custom round configurations are immutable session snapshots, not executable rule
 src/lib/domain/types.ts       Shared round/session/arrow contracts
 src/lib/domain/rounds.ts      Round registry, target geometry, position strategy
 src/lib/domain/scoring.ts     Pure scoring, immutable arrow edits, statistics
+src/lib/domain/usaa.ts        USA Archery rounds, faces, triple-spot penalties
+src/lib/domain/geometry.ts    Shared radial scoring and shaft-contact calculation
 src/lib/data/storage.ts      Native IndexedDB repository and atomic merges
 src/lib/data/backup.ts        Versioned backup validation and serialization
 src/lib/components/Target.svelte  SVG face and pointer interactions
@@ -88,11 +96,12 @@ Application icons can be regenerated on Windows with `powershell -NoProfile -Exe
 ## Verification
 
 - `npm run check`: no errors or warnings.
-- `npm test`: 54 tests pass for Indoor/Field/custom round totals, single/multiple-face geometry, gap misses, shaft contact, immutable editing, custom settings and course-order validation, backup round-trips, and IndexedDB updates/merges/deletion.
+- `npm test`: 69 tests cover NFAA/USA Archery/custom round totals, single/multiple-face geometry, gap misses, shaft contact, immutable editing, custom settings and course-order validation, backup round-trips, and IndexedDB updates/merges/deletion. USA Archery cases include all seven preset maximums, inner/outer 10 boundaries, triple-spot penalties and their restoration after edits, outdoor cropped-face scaling, and indoor/outdoor tie counts.
 - `npm run build`: builds the static app, manifest, and precached service worker.
 - Chromium browser checks: a full 300/60-X round; previous-end editing and undo; clustered target placement, marker dragging, touch placement, 1 mm nudges, and clearing; invalid shaft input recovery; notes and scores surviving reload; offline reload and score entry; PWA update prompt; JSON export, duplicate-safe import, new-session import, and invalid backup rejection; history and keyboard dismissal of the native rules dialog.
 - Responsive checks at 320, 390, 768, and 1440 px show no page-level horizontal overflow. The full scorecard scrolls horizontally on narrow screens.
 - No browser console warnings or errors in the checked flows. Native installation was not exercised on physical iOS/Android devices.
+- USA Archery browser checks: completed a 600/60-ten round; checked the 40-end 1200 scorecard; scored an Outdoor 720 end with X/10/9/8/5/Miss; moved a triple-spot arrow to remove a penalty and restored it with Undo. Penalties and notes survived an offline reload and JSON export/import into a fresh browser profile. Checked triangle/vertical targets and mobile light/dark layouts.
 - Field/custom browser checks: a complete 28-target Pro round scored 672 with 112 X; changing a station updated its face to 20 cm; a 2 × 3 custom round scored 38/60; mixed-round backups exported and imported; custom scores survived an offline reload after saving. Mobile checks include the builder, Field face, and 12-arrow custom rounds without X tracking. The browser warns before leaving while local saves are pending; wait for “Saved on this device” before closing.
 
 The initial dependency audit reports 7 build-tool advisories (3 low, 4 moderate) through Svelte/Workbox dependencies, with no high or critical findings. npm's suggested PWA downgrade is a breaking change and is not applied automatically. The shipped app is static and has no server or production npm dependencies.

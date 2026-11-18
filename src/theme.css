@@ -151,6 +151,7 @@
   .mode-toggle,
   .end-summary,
   .placement-guide,
+  .placing .placement-guide,
   thead,
   tfoot,
   .history-icon,
@@ -158,6 +159,14 @@
   .local-card,
   .notice {
     background: var(--surface-raised);
+    border-color: var(--line);
+  }
+  .mobile-shaft {
+    color: var(--muted);
+  }
+  .mobile-shaft input {
+    background: #122226;
+    color: var(--text);
     border-color: var(--line);
   }
   .local-card,

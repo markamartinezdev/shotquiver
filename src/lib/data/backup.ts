@@ -34,7 +34,13 @@ export function parseBackup(text: string): Session[] {
   for (const s of data.sessions) {
     if (
       s?.targetFace !== undefined &&
-      !['single', 'five-spot', 'four-face'].includes(s.targetFace)
+      ![
+        'single',
+        'five-spot',
+        'four-face',
+        'triangle-three-spot',
+        'vertical-three-spot',
+      ].includes(s.targetFace)
     )
       throw new Error('Invalid target face.')
     const round = sessionRound(s)

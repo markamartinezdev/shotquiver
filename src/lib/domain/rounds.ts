@@ -8,6 +8,9 @@ import type {
   Session,
   TargetFaceId,
 } from './types'
+import { radialScore } from './geometry'
+import { usaaRounds, usaaFaceOptions, withUSAAFace } from './usaa'
+export { radialScore } from './geometry'
 
 // Radii are fractions of the 20 cm face radius, ordered from center outward.
 // NFAA Constitution & By-Laws, Article VI.E (verified November 11, 2026).
@@ -50,6 +53,7 @@ export const indoor300: RoundDefinition = {
 // Animal can implement arrow-dependent scoring in its own strategy.
 export const rounds: Record<string, RoundDefinition> = {
   [indoor300.id]: indoor300,
+  ...Object.fromEntries(usaaRounds.map((round) => [round.id, round])),
 }
 export const futureRounds = ['NFAA Hunter', 'NFAA Animal']
 
@@ -61,15 +65,6 @@ export const fieldRings: readonly TargetRing[] = [
   { radius: 0.8, score: '3', fill: '#242424', stroke: '#fafbf5' },
   { radius: 1, score: '3', fill: '#242424', stroke: '#fafbf5' },
 ]
-export function radialScore(
-  rings: readonly TargetRing[],
-  diameter: number,
-  p: Position,
-  shaft: number
-): Score {
-  const edge = Math.hypot(p.x, p.y) - shaft / (diameter * 10)
-  return rings.find((r) => edge <= r.radius + 1e-9)?.score ?? 'M'
-}
 export const fieldStations: Station[] = [
   ...[15, 20, 25, 30, 40, 45, 50, 55, 60, 65].map((d) => ({
     distance: `${d} yards`,
@@ -234,6 +229,7 @@ export function endRound(session: Session, index: number): RoundDefinition {
 export function targetFaceOptions(
   round: RoundDefinition
 ): { id: TargetFaceId; label: string }[] {
+  if (round.family.startsWith('usaa-')) return usaaFaceOptions(round)
   const pattern =
     round.family === 'custom' ? round.customConfig?.face : round.family
   return [
@@ -262,6 +258,7 @@ export function withTargetFace(
   round: RoundDefinition,
   id: TargetFaceId
 ): RoundDefinition {
+  if (round.family.startsWith('usaa-')) return withUSAAFace(round, id)
   const option = targetFaceOptions(round).find((option) => option.id === id)
   if (!option)
     throw new Error('This target face is not supported by the round.')

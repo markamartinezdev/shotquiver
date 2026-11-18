@@ -25,14 +25,21 @@ export function createSession(round: RoundDefinition = indoor300): Session {
 }
 
 export function endStats(end: End, round: RoundDefinition) {
-  const arrows = end.arrows.filter((a): a is Arrow => a !== null)
+  const scored = round.scoreEnd?.(end.arrows) ?? end.arrows
+  const arrows = scored.filter((a): a is Arrow => a !== null)
   return {
+    arrows: scored,
+    penalties: scored.filter(
+      (a, i) => a?.score === 'M' && end.arrows[i]?.score !== 'M'
+    ).length,
     count: arrows.length,
-    total: end.arrows.reduce(
+    total: scored.reduce(
       (sum, a, i) => sum + (a ? round.points(a.score, i) : 0),
       0
     ),
     xs: arrows.filter((a) => a.score === 'X').length,
+    tens: arrows.filter((a) => round.points(a.score) === 10).length,
+    nines: arrows.filter((a) => a.score === '9').length,
   }
 }
 
@@ -46,6 +53,8 @@ export function sessionStats(session: Session) {
     total,
     count,
     xs: stats.reduce((sum, s) => sum + s.xs, 0),
+    tens: stats.reduce((sum, s) => sum + s.tens, 0),
+    nines: stats.reduce((sum, s) => sum + s.nines, 0),
     average: count ? total / count : 0,
     completedEnds,
     complete: completedEnds === round.ends,

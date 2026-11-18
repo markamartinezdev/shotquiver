@@ -5,6 +5,7 @@
   import Target from './lib/components/Target.svelte'
   import CustomBuilder from './lib/components/CustomBuilder.svelte'
   import InstallApp from './lib/components/InstallApp.svelte'
+  import USAARules from './lib/components/USAARules.svelte'
   import {
     indoor300,
     rounds,
@@ -72,6 +73,8 @@
   const stationIndex = $derived(session?.fieldOrder?.[endIndex] ?? endIndex)
   const station = $derived(round.stations?.[stationIndex])
   const unitLabel = $derived(round.family === 'field' ? 'Target' : 'End')
+  const isUSAA = $derived(round.family.startsWith('usaa-'))
+  const usaaIndoor = $derived(round.family === 'usaa-indoor')
   const savedCustomRounds = $derived([
     ...new Map(
       sessions
@@ -586,9 +589,12 @@
                 id="round"
                 value={round.id}
                 onchange={(e) => selectRound(e.currentTarget)}
-                >{#each [...Object.values(rounds), ...savedCustomRounds] as option}<option
-                    value={option.id}>{option.name}</option
-                  >{/each}<option value="new-custom"
+                >{#each [{ label: 'NFAA', options: Object.values(rounds).filter((r) => !r.family.startsWith('usaa-')) }, { label: 'USA Archery · Indoor', options: Object.values(rounds).filter((r) => r.family === 'usaa-indoor') }, { label: 'USA Archery · Outdoor (senior)', options: Object.values(rounds).filter((r) => r.family === 'usaa-outdoor') }, { label: 'Your custom rounds', options: savedCustomRounds }] as group}{#if group.options.length}<optgroup
+                      label={group.label}
+                      >{#each group.options as option}<option value={option.id}
+                          >{option.name}</option
+                        >{/each}</optgroup
+                    >{/if}{/each}<option value="new-custom"
                   >＋ Build custom round…</option
                 >{#each futureRounds as name}<option disabled
                     >{name} · coming later</option
@@ -621,6 +627,8 @@
                 >{/each}
             </select>
             <p>
+              {#if isUSAA}{round.name}.
+              {/if}
               {round.family === 'field'
                 ? 'Face size follows the course layout. '
                 : ''}{stats.count
@@ -644,15 +652,20 @@
             </div>
             <div class="stat-card">
               <span class="stat-label"
-                >X COUNT <Icon name="target" size={17} /></span
+                >{isUSAA ? '10 COUNT' : 'X COUNT'}
+                <Icon name="target" size={17} /></span
               >
               <div>
-                <strong>{stats.xs}</strong><span class="stat-unit">X</span>
+                <strong>{isUSAA ? stats.tens : stats.xs}</strong><span
+                  class="stat-unit">{isUSAA ? '10s' : 'X'}</span
+                >
               </div>
               <span class="stat-foot"
-                >{stats.count
-                  ? ((stats.xs / stats.count) * 100).toFixed(0)
-                  : '0'}% of scored arrows</span
+                >{#if isUSAA}{usaaIndoor
+                    ? `${stats.nines} nines · no X scoring`
+                    : `${stats.xs} X · included in 10s`}{:else}{stats.count
+                    ? ((stats.xs / stats.count) * 100).toFixed(0)
+                    : '0'}% of scored arrows{/if}</span
               >
             </div>
             <div class="stat-card">
@@ -763,7 +776,7 @@
                   class="arrow-row"
                   style={`grid-template-columns:repeat(${Math.min(round.arrowsPerEnd, 6)},1fr)`}
                 >
-                  {#each currentEnd.arrows as arrow, i}<button
+                  {#each currentStats.arrows as arrow, i}<button
                       class="arrow-slot"
                       class:filled={arrow !== null}
                       class:x-score={arrow?.score === 'X'}
@@ -795,7 +808,7 @@
                     {#each round.scores as value}<button
                         class="score-button"
                         class:score-x={value === 'X'}
-                        class:score-five={value === '5'}
+                        class:score-five={value === String(round.maxArrowScore)}
                         class:score-miss={value === 'M'}
                         disabled={nextSlot < 0}
                         onclick={() => score(value)}
@@ -878,12 +891,30 @@
                       onclick={removeArrow}>Clear arrow</button
                     >
                   </div>{/if}
+                {#if round.scoreEnd}
+                  <p class="spot-guidance" role="status">
+                    {#if currentStats.penalties}<strong
+                        >{currentStats.penalties} same-spot {currentStats.penalties ===
+                        1
+                          ? 'arrow scores'
+                          : 'arrows score'} Miss.</strong
+                      > Only the lowest arrow on each spot counts. Moving an arrow
+                      recalculates the penalty.
+                    {:else}One arrow per spot. Plotted arrows on the same spot
+                      keep only the lowest score; the others become misses.{/if}
+                    Enter final judged scores when using buttons.
+                  </p>
+                {/if}
                 <div class="end-summary">
                   <span>This {unitLabel.toLowerCase()}</span><strong
                     >{currentStats.total}<small>
                       / {round.arrowsPerEnd * round.maxArrowScore}</small
                     ></strong
-                  ><span class="end-xs">{currentStats.xs} X</span>
+                  ><span class="end-xs"
+                    >{isUSAA
+                      ? `${currentStats.tens} 10s · ${usaaIndoor ? `${currentStats.nines} 9s` : `${currentStats.xs} X`}`
+                      : `${currentStats.xs} X`}</span
+                  >
                 </div>
                 <div class="entry-actions">
                   <button
@@ -990,15 +1021,18 @@
               >
                 <caption class="sr-only"
                   >{round.name} scorecard with {round.ends}
-                  {unitLabel.toLowerCase()}s, arrow scores, totals, X counts and
-                  running totals</caption
+                  {unitLabel.toLowerCase()}s, arrow scores, totals, tie counts
+                  and running totals</caption
                 ><thead
                   ><tr
                     ><th scope="col">{unitLabel.toUpperCase()}</th
                     >{#each Array.from({ length: round.arrowsPerEnd }, (_, i) => i + 1) as a}<th
                         scope="col">{a}</th
-                      >{/each}<th scope="col">TOTAL</th><th scope="col">X</th
-                    ><th scope="col">RUNNING</th></tr
+                      >{/each}<th scope="col">TOTAL</th>{#if isUSAA}<th
+                        scope="col">10s</th
+                      >{/if}<th scope="col">{usaaIndoor ? '9s' : 'X'}</th><th
+                      scope="col">RUNNING</th
+                    ></tr
                   ></thead
                 ><tbody
                   >{#each session.ends as end, i}{@const es = endStats(
@@ -1007,7 +1041,15 @@
                     )}<tr
                       class:current-row={page === 'practice' && endIndex === i}
                       class:game-start={i > 0 &&
-                        i % (round.family === 'field' ? 14 : 4) === 0}
+                        i %
+                          (round.family === 'field'
+                            ? 14
+                            : usaaIndoor
+                              ? 10
+                              : isUSAA
+                                ? 6
+                                : 4) ===
+                          0}
                       ><th scope="row"
                         ><button
                           aria-label={`Edit ${unitLabel.toLowerCase()} ${i + 1}`}
@@ -1024,15 +1066,16 @@
                               i
                             ).targetDiameterCm} cm</small
                           >{/if}</th
-                      >{#each end.arrows as a}<td
+                      >{#each es.arrows as a}<td
                           ><span
                             class:x-chip={a?.score === 'X'}
                             class:empty-cell={!a}>{a?.score ?? '–'}</span
                           ></td
                         >{/each}<td class="cell-total"
                         >{es.count ? es.total : '–'}</td
-                      ><td>{es.count ? es.xs : '–'}</td><td
-                        class="running-total"
+                      >{#if isUSAA}<td>{es.count ? es.tens : '–'}</td>{/if}<td
+                        >{es.count ? (usaaIndoor ? es.nines : es.xs) : '–'}</td
+                      ><td class="running-total"
                         >{es.count
                           ? session.ends
                               .slice(0, i + 1)
@@ -1047,7 +1090,8 @@
                   ><tr
                     ><th scope="row" colspan={round.arrowsPerEnd + 1}
                       >{stats.complete ? 'FINAL SCORE' : 'ROUND TOTAL'}</th
-                    ><td>{stats.total}</td><td>{stats.xs}</td><td
+                    ><td>{stats.total}</td>{#if isUSAA}<td>{stats.tens}</td
+                      >{/if}<td>{usaaIndoor ? stats.nines : stats.xs}</td><td
                       >{stats.total}<small> / {stats.max}</small></td
                     ></tr
                   ></tfoot
@@ -1127,7 +1171,11 @@
                 </div>
                 <div class="history-score">
                   <strong>{ps.total}<small> / {ps.max}</small></strong><span
-                    >{ps.xs} X</span
+                    >{sessionRound(past).family === 'usaa-indoor'
+                      ? `${ps.tens} 10s · ${ps.nines} 9s`
+                      : sessionRound(past).family === 'usaa-outdoor'
+                        ? `${ps.tens} 10s · ${ps.xs} X`
+                        : `${ps.xs} X`}</span
                   >
                 </div>
                 <div class="history-actions">
@@ -1233,6 +1281,8 @@
       Youth/Cub distances and alternate Expert scoring are not included.
       Verified November 12, 2026.
     </p>
+  {:else if isUSAA}
+    <USAARules {round} />
   {:else if round.family === 'custom'}
     <p>
       {round.ends} ends of {round.arrowsPerEnd} arrows at {round.distance}, on a {round.targetDiameterCm}

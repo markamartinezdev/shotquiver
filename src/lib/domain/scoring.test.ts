@@ -29,7 +29,7 @@ describe('NFAA Indoor 300', () => {
     let session = createSession()
     for (const [i, score] of (['X', '5', '4', '1', 'M'] as const).entries())
       session = withArrow(session, 0, i, { score })
-    expect(endStats(session.ends[0], indoor300)).toEqual({
+    expect(endStats(session.ends[0], indoor300)).toMatchObject({
       total: 15,
       count: 5,
       xs: 1,
