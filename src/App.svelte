@@ -8,6 +8,7 @@
   import InstallApp from './lib/components/InstallApp.svelte'
   import USAARules from './lib/components/USAARules.svelte'
   import Journeys from './lib/components/Journeys.svelte'
+  import Dashboard from './lib/components/Dashboard.svelte'
   import {
     assertJourneyLinks,
     journeyRound,
@@ -49,12 +50,12 @@
     Journey,
   } from './lib/domain/types'
 
-  type Page = 'practice' | 'scorecard' | 'history' | 'journeys'
+  type Page = 'home' | 'practice' | 'scorecard' | 'history' | 'journeys'
   type InstallPrompt = Event & {
     prompt: () => Promise<void>
     userChoice: Promise<{ outcome: string }>
   }
-  let page = $state<Page>('practice')
+  let page = $state<Page>('home')
   let sessions = $state.raw<Session[]>([])
   let journeys = $state.raw<Journey[]>([])
   let journeyId = $state('')
@@ -185,6 +186,7 @@
         sessions = [s]
         persist()
       }
+      page = 'home'
     } catch {
       loadError = true
     } finally {
@@ -549,9 +551,9 @@
 <div class="app-shell">
   <aside class="sidebar">
     <a
-      href="#practice"
+      href="#home"
       class="brand"
-      onclick={() => (page = 'practice')}
+      onclick={() => (page = 'home')}
       aria-label="ShotQuiver home"
       ><span class="brand-mark"><Icon name="bullseye" size={25} /></span><span
         class="brand-copy"
@@ -560,7 +562,7 @@
     >
     <span class="nav-caption">YOUR SHOOTING JOURNAL</span>
     <nav aria-label="Main navigation">
-      {#each [{ id: 'practice', icon: 'target', name: 'Practice' }, { id: 'scorecard', icon: 'grid', name: 'Scorecard' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
+      {#each [{ id: 'home', icon: 'home', name: 'Home' }, { id: 'practice', icon: 'target', name: 'Practice' }, { id: 'scorecard', icon: 'grid', name: 'Scorecard' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
         <button
           class:active={page === item.id}
           aria-current={page === item.id ? 'page' : undefined}
@@ -595,13 +597,15 @@
       <div class="breadcrumbs">
         Your journal <span>/</span>
         <strong
-          >{page === 'practice'
-            ? 'Practice'
-            : page === 'scorecard'
-              ? 'Scorecard'
-              : page === 'journeys'
-                ? 'Journeys'
-                : 'Session history'}</strong
+          >{page === 'home'
+            ? 'Home'
+            : page === 'practice'
+              ? 'Practice'
+              : page === 'scorecard'
+                ? 'Scorecard'
+                : page === 'journeys'
+                  ? 'Journeys'
+                  : 'Session history'}</strong
         >
       </div>
       <div class="save-status" aria-live="polite">
@@ -659,20 +663,24 @@
               <span class="tiny-line"></span>Every arrow counts.
             </div>
             <h1>
-              {page === 'practice'
-                ? 'A good day to shoot.'
-                : page === 'scorecard'
-                  ? 'Your round, arrow by arrow.'
-                  : page === 'journeys'
-                    ? 'Practice with a purpose.'
-                    : 'The work behind the progress.'}
+              {page === 'home'
+                ? 'Your next arrow starts here.'
+                : page === 'practice'
+                  ? 'A good day to shoot.'
+                  : page === 'scorecard'
+                    ? 'Your round, arrow by arrow.'
+                    : page === 'journeys'
+                      ? 'Practice with a purpose.'
+                      : 'The work behind the progress.'}
             </h1>
             <p>
-              {page === 'journeys'
-                ? 'Your goals. Your growth. One session at a time.'
-                : page === 'history'
-                  ? 'Pick up where you left off, or look back at your practice.'
-                  : `${date(session.createdAt)} · ${time(session.createdAt)}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
+              {page === 'home'
+                ? 'Pick up your practice. See your progress.'
+                : page === 'journeys'
+                  ? 'Your goals. Your growth. One session at a time.'
+                  : page === 'history'
+                    ? 'Pick up where you left off, or look back at your practice.'
+                    : `${date(session.createdAt)} · ${time(session.createdAt)}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
             </p>
           </div>
           {#if page !== 'journeys'}<button
@@ -684,7 +692,19 @@
 
         <InstallApp bind:prompt={installPrompt} installed={appInstalled} />
 
-        {#if page === 'journeys'}
+        {#if page === 'home'}
+          <Dashboard
+            {sessions}
+            {journeys}
+            onstart={startJourney}
+            onopen={openSession}
+            onjourneys={(id) => {
+              if (id) journeyId = id
+              page = 'journeys'
+            }}
+            onhistory={() => (page = 'history')}
+          />
+        {:else if page === 'journeys'}
           <Journeys
             {journeys}
             {sessions}
