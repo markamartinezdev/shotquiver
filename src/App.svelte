@@ -58,6 +58,7 @@
   let sessions = $state.raw<Session[]>([])
   let journeys = $state.raw<Journey[]>([])
   let journeyId = $state('')
+  let showJourneyControls = $state(false)
   let session = $state.raw<Session | null>(null)
   let endIndex = $state(0)
   let selected = $state<number | null>(null)
@@ -163,6 +164,7 @@
   }
   function openSession(s: Session) {
     session = s
+    showJourneyControls = !!s.journeyId
     endIndex = firstOpenEnd(s)
     selected = null
     undoStack = []
@@ -234,6 +236,7 @@
     if (id) next.journeyId = id
     else delete next.journeyId
     change(next, false)
+    if (!id) showJourneyControls = false
     notify(
       id ? 'Session linked to journey.' : 'Session is now independent practice.'
     )
@@ -698,31 +701,43 @@
           />
         {:else if page !== 'history'}
           <section class="journey-link" aria-label="Session journey">
-            <label for="session-journey">TRAINING JOURNEY (OPTIONAL)</label>
-            <select
-              id="session-journey"
-              value={session.journeyId ?? ''}
-              onchange={(e) => linkJourney(e.currentTarget.value)}
-              ><option value="">Independent practice</option
-              >{#each compatibleJourneys as j}<option value={j.id}
-                  >{j.name}{j.archived ? ' · archived' : ''}</option
-                >{/each}</select
+            <label class="journey-opt-in"
+              ><input
+                type="checkbox"
+                checked={showJourneyControls || !!activeJourney}
+                onchange={(e) => {
+                  showJourneyControls = e.currentTarget.checked
+                  if (!showJourneyControls) linkJourney('')
+                }}
+              /> Track this session in a Journey</label
             >
-            <button
-              class="secondary"
-              onclick={() => {
-                journeyId = session?.journeyId ?? ''
-                page = 'journeys'
-              }}
-              >{activeJourney ? 'View progress' : 'Create or view journeys'}
-              <Icon name="chart" size={16} /></button
-            >
-            <p>
-              {activeJourney
-                ? `${activeJourney.archived ? 'Archived journey. ' : ''}This session contributes to ${activeJourney.name}. Round and face are fixed; choose Independent practice to change them.`
-                : 'Score freely without a journey. You can optionally link this session to a matching journey now or later.'}
-            </p>
-            {#if activeJourney?.focus}<p>Focus: {activeJourney.focus}</p>{/if}
+            {#if showJourneyControls || activeJourney}
+              <label for="session-journey">THIS SESSION’S JOURNEY</label>
+              <select
+                id="session-journey"
+                value={session.journeyId ?? ''}
+                onchange={(e) => linkJourney(e.currentTarget.value)}
+                ><option value="">No Journey</option
+                >{#each compatibleJourneys as j}<option value={j.id}
+                    >{j.name}{j.archived ? ' · archived' : ''}</option
+                  >{/each}</select
+              >
+              <button
+                class="secondary"
+                onclick={() => {
+                  journeyId = session?.journeyId ?? ''
+                  page = 'journeys'
+                }}
+                >{activeJourney ? 'View progress' : 'Create or view journeys'}
+                <Icon name="chart" size={16} /></button
+              >
+              <p>
+                {activeJourney
+                  ? `${activeJourney.archived ? 'Archived journey. ' : ''}This session contributes to ${activeJourney.name}. Turn off Journey tracking to unlink it and unlock the round and target face. Your scores stay saved.`
+                  : 'Choose a Journey for this session, or leave it as No Journey. Only Journeys with the same round and target face are listed.'}
+              </p>
+              {#if activeJourney?.focus}<p>Focus: {activeJourney.focus}</p>{/if}
+            {:else}<p>No Journey · This session is saved independently.</p>{/if}
           </section>
           <div class="round-bar">
             <div class="round-selector">
