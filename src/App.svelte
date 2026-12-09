@@ -197,8 +197,7 @@
     notify('New practice started. Your previous session is in History.')
   }
   function newSession() {
-    if (activeJourney && !activeJourney.archived) startJourney(activeJourney)
-    else startRound(round)
+    startRound(round)
   }
   function saveJourney(value: Journey) {
     const j = validateJourney(value)
@@ -699,7 +698,7 @@
           />
         {:else if page !== 'history'}
           <section class="journey-link" aria-label="Session journey">
-            <label for="session-journey">TRAINING JOURNEY</label>
+            <label for="session-journey">TRAINING JOURNEY (OPTIONAL)</label>
             <select
               id="session-journey"
               value={session.journeyId ?? ''}
@@ -721,7 +720,7 @@
             <p>
               {activeJourney
                 ? `${activeJourney.archived ? 'Archived journey. ' : ''}This session contributes to ${activeJourney.name}. Round and face are fixed; choose Independent practice to change them.`
-                : 'Link this session to a journey with the same round and target face, or create one for your next goal.'}
+                : 'Score freely without a journey. You can optionally link this session to a matching journey now or later.'}
             </p>
             {#if activeJourney?.focus}<p>Focus: {activeJourney.focus}</p>{/if}
           </section>
