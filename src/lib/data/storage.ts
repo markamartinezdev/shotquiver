@@ -1,13 +1,16 @@
-import type { Session } from '../domain/types'
+import type { Journey, Session } from '../domain/types'
 
 let database: Promise<IDBDatabase> | undefined
 function openDatabase(): Promise<IDBDatabase> {
   if (!database)
     database = new Promise((resolve, reject) => {
       // Keep the original database name so the rebrand preserves local sessions.
-      const request = indexedDB.open('trueflight', 1)
-      request.onupgradeneeded = () =>
-        request.result.createObjectStore('sessions', { keyPath: 'id' })
+      const request = indexedDB.open('trueflight', 2)
+      request.onupgradeneeded = () => {
+        for (const name of ['sessions', 'journeys'])
+          if (!request.result.objectStoreNames.contains(name))
+            request.result.createObjectStore(name, { keyPath: 'id' })
+      }
       request.onsuccess = () => {
         const db = request.result
         db.onversionchange = () => {
@@ -48,16 +51,43 @@ export async function saveSessions(
   sessions: Session[],
   onlyNew = false
 ): Promise<void> {
+  return saveJournal(sessions, [], onlyNew)
+}
+
+export async function loadJourneys(): Promise<Journey[]> {
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('sessions', 'readwrite')
-    const store = tx.objectStore('sessions')
-    for (const session of sessions) {
-      if (!onlyNew) store.put(session)
-      else {
-        const request = store.getKey(session.id)
-        request.onsuccess = () => {
-          if (request.result === undefined) store.add(session)
+    const request = db.transaction('journeys').objectStore('journeys').getAll()
+    request.onsuccess = () =>
+      resolve(
+        request.result.sort((a: Journey, b: Journey) =>
+          b.createdAt.localeCompare(a.createdAt)
+        )
+      )
+    request.onerror = () => reject(request.error)
+  })
+}
+
+export async function saveJournal(
+  sessions: Session[],
+  journeys: Journey[],
+  onlyNew = false
+): Promise<void> {
+  const db = await openDatabase()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['sessions', 'journeys'], 'readwrite')
+    for (const [name, values] of [
+      ['sessions', sessions],
+      ['journeys', journeys],
+    ] as const) {
+      const store = tx.objectStore(name)
+      for (const session of values) {
+        if (!onlyNew) store.put(session)
+        else {
+          const request = store.getKey(session.id)
+          request.onsuccess = () => {
+            if (request.result === undefined) store.add(session)
+          }
         }
       }
     }

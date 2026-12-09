@@ -1,35 +1,55 @@
 import { sessionRound, endRound, validateCustom } from '../domain/rounds'
-import type { Session } from '../domain/types'
+import type { Journey, Session } from '../domain/types'
+import { assertJourneyLinks, validateJourney } from '../domain/journeys'
 
 // Stable file-format identifier, retained across the ShotQuiver rebrand.
 export interface Backup {
   format: 'trueflight-backup'
-  version: 1
+  version: 2
   exportedAt: string
   sessions: Session[]
+  journeys: Journey[]
 }
-export function makeBackup(sessions: Session[]): Backup {
+export function makeBackup(
+  sessions: Session[],
+  journeys: Journey[] = []
+): Backup {
   return {
     format: 'trueflight-backup',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     sessions,
+    journeys,
   }
 }
 
 export function parseBackup(text: string): Session[] {
+  return parseArchive(text).sessions
+}
+
+export function parseArchive(text: string): {
+  sessions: Session[]
+  journeys: Journey[]
+} {
   if (text.length > 5_000_000)
     throw new Error('Backup is too large. Maximum size is 5 MB.')
   const data = JSON.parse(text)
   if (
     data?.format !== 'trueflight-backup' ||
-    data.version !== 1 ||
+    ![1, 2].includes(data.version) ||
     !Array.isArray(data.sessions) ||
     data.sessions.length > 1000
   )
-    throw new Error(
-      'Choose a valid ShotQuiver v1 backup (up to 1,000 sessions).'
-    )
+    throw new Error('Choose a valid ShotQuiver backup (up to 1,000 sessions).')
+  if (
+    data.version === 2 &&
+    (!Array.isArray(data.journeys) || data.journeys.length > 200)
+  )
+    throw new Error('Invalid journeys in backup (maximum 200).')
+  const journeys: Journey[] =
+    data.version === 2 ? data.journeys.map(validateJourney) : []
+  if (new Set(journeys.map((j) => j.id)).size !== journeys.length)
+    throw new Error('Duplicate journey in backup.')
   const ids = new Set<string>()
   for (const s of data.sessions) {
     if (
@@ -109,9 +129,10 @@ export function parseBackup(text: string): Session[] {
     }
   }
   // Only retain known fields; imported objects never become application configuration.
-  return data.sessions.map((s: Session) => ({
+  const sessions: Session[] = data.sessions.map((s: Session) => ({
     id: s.id,
     roundId: s.roundId,
+    ...(s.journeyId !== undefined ? { journeyId: s.journeyId } : {}),
     ...(s.targetFace !== undefined ? { targetFace: s.targetFace } : {}),
     ...(s.roundId === 'custom'
       ? { customConfig: validateCustom(s.customConfig) }
@@ -135,4 +156,6 @@ export function parseBackup(text: string): Session[] {
       ),
     })),
   }))
+  assertJourneyLinks(sessions, journeys)
+  return { sessions, journeys }
 }

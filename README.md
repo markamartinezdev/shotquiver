@@ -6,7 +6,7 @@ A mobile-first, local-first archery practice PWA built with Svelte 5, Vite, Type
 
 ## Run
 
-Previously named Trueflight. The existing IndexedDB database name and v1 backup format identifier are retained so saved sessions and older JSON backups continue to work. New exports use the ShotQuiver filename.
+Previously named Trueflight. The existing IndexedDB database name and backup format identifier are retained. Database version 2 adds journeys without replacing existing sessions. New exports use the ShotQuiver filename and backup version 2; importing older version 1 session backups remains supported.
 
 Requires Node.js 20.19+ or 22.12+ and npm.
 
@@ -37,6 +37,9 @@ At Namecheap, replace the default parking/redirect records for `@` and `www`. Cr
 Scores are stored in each browser, not on GitHub. To move scores from localhost to the hosted site, export JSON on localhost and import it on the hosted site.
 
 ## Implemented
+
+- Training journeys: create a competition or personal goal with a fixed round and face, optional date and target score, equipment/division notes, and a practice focus. Start sessions from a journey, continue with New session, or link matching past sessions from Practice. Archive/restore journeys without deleting scores. Everything persists offline and is included in JSON backups.
+- Journey dashboards: completed-round score trend, personal best, latest-three average, last-three versus previous-three change, population standard deviation of completed scores, goal-hit count, arrow-weighted average, practice volume, misses, score distribution, and round-appropriate X/10/9 statistics. Partial sessions count toward volume and arrow metrics but never full-round comparisons. Plotted-arrow center distance and within-end RMS group spread are available for fixed-distance rounds; Field grouping is not pooled across different stations.
 
 - Automatic light/dark appearance follows the device setting, including live changes. Dark mode uses charcoal/teal surfaces and mint accents; official target colors remain unchanged.
 
@@ -69,6 +72,18 @@ Rechecked five-spot scoring on November 12, 2026 against Article VI.E.5.10 and t
 
 ## Structure
 
+### Training journeys
+
+`src/lib/domain/journeys.ts` owns journey validation, compatible-format matching, session creation, and pure statistics. `Journeys.svelte` owns creation/editing, the SVG score trend, metrics, and session review. The existing scoring functions supply final arrow values, including triple-spot penalties. The dashboard orders sessions by creation date, not last edit time. Grouping aligns each spot to its own center in physical centimeters, uses only plotted coordinates, and requires at least three plotted arrows per end. RMS spread is the square root of the pooled mean squared distance from each end's centroid; it is not maximum group diameter. Coverage and sample sizes are shown alongside these metrics.
+
+Journey round and face are fixed. Goals, focus, date, and equipment notes can be edited. Sessions can be detached into independent practice without deletion; scoring undo does not reverse a deliberate journey reassignment. Custom format snapshots retain all settings and remain available even after their original session is deleted. Archived journeys retain their history and allow reviewing existing sessions, but cannot start new ones until restored.
+
+Database migration preserves existing v1 sessions. Journal imports validate journeys and links before an atomic two-store merge; existing local IDs win. If an imported session conflicts with the local journey's format, the entire import is rejected. New backup v2 includes both collections; previous v1 imports still work.
+
+The training guide draws on [USA Archery's goal-setting and season evaluation guidance](https://www.usarchery.org/news/end-of-season-evaluation-and-planning) and [World Archery's competition preparation interviews](https://www.worldarchery.sport/news/126545/top-tips-preparing-big-archery-competition), reviewed December 8, 2026. The dashboard's aggregation windows and descriptive metrics are product choices, not official ratings, handicaps, readiness predictions, or prescribed training volume.
+
+### Scoring rounds
+
 Field rules were verified November 12, 2026 against [NFAA Article VI.A](https://nfaausa.com/about/constitution/official-nfaa-rounds). Standard scoring is 5 for the black center, 4 for the white middle, and 3 for the outer black. X is 5 in standard scoring and 6 in Professional scoring, with a separate X count. Maximums are 560/672 for full standard/Pro rounds and 280/336 for practice units. Faces measure 20/35/50/65 cm; boundary diameters are 10/20/40/60/80/100% of face size. Shaft-contact scoring and 1 mm position nudges scale to each target's actual face size. Youth/Cub distances and alternate Expert scoring are not included.
 
 Custom round configurations are immutable session snapshots, not executable rules. They survive reload and JSON export/import without a global registry entry. Equal-width rings are a personal practice pattern, not a claim of a governing body's target specification. Existing Indoor v1 backups remain supported; Field backups also validate the course-order permutation.
@@ -96,7 +111,7 @@ Application icons can be regenerated on Windows with `powershell -NoProfile -Exe
 ## Verification
 
 - `npm run check`: no errors or warnings.
-- `npm test`: 69 tests cover NFAA/USA Archery/custom round totals, single/multiple-face geometry, gap misses, shaft contact, immutable editing, custom settings and course-order validation, backup round-trips, and IndexedDB updates/merges/deletion. USA Archery cases include all seven preset maximums, inner/outer 10 boundaries, triple-spot penalties and their restoration after edits, outdoor cropped-face scaling, and indoor/outdoor tie counts.
+- `npm test`: 81 tests cover NFAA/USA Archery/custom round totals, face geometry, shaft contact, editing, backup validation, and IndexedDB operations. Journey cases cover format compatibility, goal validation, partial-round exclusion, weighted averages, score variation, physical grouping, archive behavior, legacy backups, v1 database migration, and atomic import rollback.
 - `npm run build`: builds the static app, manifest, and precached service worker.
 - Chromium browser checks: a full 300/60-X round; previous-end editing and undo; clustered target placement, marker dragging, touch placement, 1 mm nudges, and clearing; invalid shaft input recovery; notes and scores surviving reload; offline reload and score entry; PWA update prompt; JSON export, duplicate-safe import, new-session import, and invalid backup rejection; history and keyboard dismissal of the native rules dialog.
 - Responsive checks at 320, 390, 768, and 1440 px show no page-level horizontal overflow. The full scorecard scrolls horizontally on narrow screens.

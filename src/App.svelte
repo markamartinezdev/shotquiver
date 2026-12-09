@@ -6,6 +6,15 @@
   import CustomBuilder from './lib/components/CustomBuilder.svelte'
   import InstallApp from './lib/components/InstallApp.svelte'
   import USAARules from './lib/components/USAARules.svelte'
+  import Journeys from './lib/components/Journeys.svelte'
+  import {
+    assertJourneyLinks,
+    journeyRound,
+    journeySession,
+    linkSessionsToJourney,
+    matchesJourney,
+    validateJourney,
+  } from './lib/domain/journeys'
   import {
     indoor300,
     rounds,
@@ -22,8 +31,13 @@
     sessionStats,
     withArrow,
   } from './lib/domain/scoring'
-  import { deleteSession, loadSessions, saveSessions } from './lib/data/storage'
-  import { makeBackup, parseBackup } from './lib/data/backup'
+  import {
+    deleteSession,
+    loadSessions,
+    loadJourneys,
+    saveJournal,
+  } from './lib/data/storage'
+  import { makeBackup, parseArchive } from './lib/data/backup'
   import type {
     Arrow,
     Position,
@@ -31,15 +45,18 @@
     TargetFaceId,
     Session,
     RoundDefinition,
+    Journey,
   } from './lib/domain/types'
 
-  type Page = 'practice' | 'scorecard' | 'history'
+  type Page = 'practice' | 'scorecard' | 'history' | 'journeys'
   type InstallPrompt = Event & {
     prompt: () => Promise<void>
     userChoice: Promise<{ outcome: string }>
   }
   let page = $state<Page>('practice')
   let sessions = $state.raw<Session[]>([])
+  let journeys = $state.raw<Journey[]>([])
+  let journeyId = $state('')
   let session = $state.raw<Session | null>(null)
   let endIndex = $state(0)
   let selected = $state<number | null>(null)
@@ -65,6 +82,18 @@
   let updateSW: ((reloadPage?: boolean) => Promise<void>) | undefined
 
   const round = $derived(session ? sessionRound(session) : indoor300)
+  const activeJourney = $derived(
+    journeys.find((j) => j.id === session?.journeyId)
+  )
+  const compatibleJourneys = $derived(
+    session
+      ? journeys.filter(
+          (j) =>
+            (!j.archived || j.id === session?.journeyId) &&
+            matchesJourney(session!, j)
+        )
+      : []
+  )
   const faceRound = $derived(session ? endRound(session, endIndex) : indoor300)
   const faceOptions = $derived(targetFaceOptions(round))
   const plotDiameter = $derived(
@@ -77,10 +106,10 @@
   const usaaIndoor = $derived(round.family === 'usaa-indoor')
   const savedCustomRounds = $derived([
     ...new Map(
-      sessions
+      [...sessions, ...journeys]
         .filter((s) => s.customConfig)
         .map((s) => {
-          const r = sessionRound(s)
+          const r = 'ends' in s ? sessionRound(s) : journeyRound(s)
           return [r.id, r] as const
         })
     ).values(),
@@ -111,9 +140,10 @@
   }
   function persist() {
     const snapshot = sessions
+    const journeySnapshot = journeys
     pending++
     queue = queue
-      .then(() => saveSessions(snapshot))
+      .then(() => saveJournal(snapshot, journeySnapshot))
       .then(() => {
         storageError = false
       })
@@ -141,7 +171,10 @@
     loading = true
     loadError = false
     try {
-      sessions = await loadSessions()
+      ;[sessions, journeys] = await Promise.all([
+        loadSessions(),
+        loadJourneys(),
+      ])
       if (sessions.length) openSession(sessions[0])
       else {
         const s = createSession()
@@ -163,7 +196,47 @@
     notify('New practice started. Your previous session is in History.')
   }
   function newSession() {
-    startRound(round)
+    if (activeJourney && !activeJourney.archived) startJourney(activeJourney)
+    else startRound(round)
+  }
+  function saveJourney(value: Journey) {
+    const j = validateJourney(value)
+    const next = [j, ...journeys.filter((item) => item.id !== j.id)]
+    assertJourneyLinks(sessions, next)
+    journeys = next
+    journeyId = j.id
+    persist()
+    notify(
+      j.archived
+        ? 'Journey archived. Sessions and progress are kept.'
+        : 'Journey saved on this device.'
+    )
+  }
+  function startJourney(j: Journey) {
+    const s = journeySession(j)
+    openSession(s)
+    sessions = [s, ...sessions]
+    journeyId = j.id
+    persist()
+    notify(`Practice started for ${j.name}.`)
+  }
+  function addJourneySessions(j: Journey, ids: string[]) {
+    sessions = linkSessionsToJourney(sessions, j, ids)
+    if (session) session = sessions.find((s) => s.id === session!.id) ?? session
+    persist()
+    notify(`Added ${ids.length} sessions to ${j.name}.`)
+  }
+  function linkJourney(id: string) {
+    if (!session) return
+    const j = journeys.find((item) => item.id === id)
+    if (id && (!j || j.archived || !matchesJourney(session, j))) return
+    const next = { ...session }
+    if (id) next.journeyId = id
+    else delete next.journeyId
+    change(next, false)
+    notify(
+      id ? 'Session linked to journey.' : 'Session is now independent practice.'
+    )
   }
   function selectFace(id: TargetFaceId) {
     if (!session || id === (session.targetFace ?? 'single')) return
@@ -222,7 +295,10 @@
       (end, i) => JSON.stringify(end) !== JSON.stringify(previous.ends[i])
     )
     undoStack = undoStack.slice(0, -1)
-    change({ ...previous, notes: session.notes }, false)
+    change(
+      { ...previous, notes: session.notes, journeyId: session.journeyId },
+      false
+    )
     if (changedEnd >= 0) endIndex = changedEnd
     selected = null
   }
@@ -290,7 +366,7 @@
   }
   function exportData() {
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(makeBackup(sessions), null, 2)], {
+      new Blob([JSON.stringify(makeBackup(sessions, journeys), null, 2)], {
         type: 'application/json',
       })
     )
@@ -299,7 +375,7 @@
     link.download = `ShotQuiver-${new Date().toISOString().slice(0, 10)}.json`
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    notify('Backup exported with all sessions and arrow positions.')
+    notify('Backup exported with journeys, sessions, and arrow positions.')
   }
   async function importData(event: Event) {
     const input = event.target as HTMLInputElement
@@ -309,20 +385,30 @@
     try {
       if (file.size > 5_000_000)
         throw new Error('Backup is too large. Maximum size is 5 MB.')
-      const imported = parseBackup(await file.text())
+      const imported = parseArchive(await file.text())
       await queue
       if (storageError)
         throw new Error(
           'Save your current sessions successfully before importing. Use Retry save.'
         )
-      const fresh = imported.filter(
+      const fresh = imported.sessions.filter(
         (s) => !sessions.some((local) => local.id === s.id)
       )
-      await saveSessions(fresh, true)
-      sessions = await loadSessions()
+      const freshJourneys = imported.journeys.filter(
+        (j) => !journeys.some((local) => local.id === j.id)
+      )
+      assertJourneyLinks(
+        [...sessions, ...fresh],
+        [...journeys, ...freshJourneys]
+      )
+      await saveJournal(fresh, freshJourneys, true)
+      ;[sessions, journeys] = await Promise.all([
+        loadSessions(),
+        loadJourneys(),
+      ])
       if (!session && sessions.length) openSession(sessions[0])
       notify(
-        `Imported ${fresh.length} session${fresh.length === 1 ? '' : 's'}. Existing sessions were kept.`
+        `Imported ${fresh.length} sessions and ${freshJourneys.length} journeys. Existing local entries were kept.`
       )
     } catch (error) {
       notify(
@@ -466,7 +552,7 @@
     >
     <span class="nav-caption">YOUR SHOOTING JOURNAL</span>
     <nav aria-label="Main navigation">
-      {#each [{ id: 'practice', icon: 'target', name: 'Practice' }, { id: 'scorecard', icon: 'grid', name: 'Scorecard' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
+      {#each [{ id: 'practice', icon: 'target', name: 'Practice' }, { id: 'scorecard', icon: 'grid', name: 'Scorecard' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
         <button
           class:active={page === item.id}
           aria-current={page === item.id ? 'page' : undefined}
@@ -505,7 +591,9 @@
             ? 'Practice'
             : page === 'scorecard'
               ? 'Scorecard'
-              : 'Session history'}</strong
+              : page === 'journeys'
+                ? 'Journeys'
+                : 'Session history'}</strong
         >
       </div>
       <div class="save-status" aria-live="polite">
@@ -567,26 +655,75 @@
                 ? 'A good day to shoot.'
                 : page === 'scorecard'
                   ? 'Your round, arrow by arrow.'
-                  : 'The work behind the progress.'}
+                  : page === 'journeys'
+                    ? 'Practice with a purpose.'
+                    : 'The work behind the progress.'}
             </h1>
             <p>
-              {page === 'history'
-                ? 'Pick up where you left off, or look back at your practice.'
-                : `${date(session.createdAt)} · ${time(session.createdAt)}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
+              {page === 'journeys'
+                ? 'Your goals. Your growth. One session at a time.'
+                : page === 'history'
+                  ? 'Pick up where you left off, or look back at your practice.'
+                  : `${date(session.createdAt)} · ${time(session.createdAt)}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
             </p>
           </div>
-          <button class="primary new-session" onclick={newSession}
-            ><Icon name="plus" size={18} /> New session</button
-          >
+          {#if page !== 'journeys'}<button
+              class="primary new-session"
+              onclick={newSession}
+              ><Icon name="plus" size={18} /> New session</button
+            >{/if}
         </div>
 
         <InstallApp bind:prompt={installPrompt} installed={appInstalled} />
 
-        {#if page !== 'history'}
+        {#if page === 'journeys'}
+          <Journeys
+            {journeys}
+            {sessions}
+            currentRound={round}
+            availableRounds={[...Object.values(rounds), ...savedCustomRounds]}
+            bind:selectedId={journeyId}
+            onsave={saveJourney}
+            onstart={startJourney}
+            onopen={openSession}
+            onexport={exportData}
+            onimport={() => fileInput.click()}
+            onadd={addJourneySessions}
+            {importBusy}
+          />
+        {:else if page !== 'history'}
+          <section class="journey-link" aria-label="Session journey">
+            <label for="session-journey">TRAINING JOURNEY</label>
+            <select
+              id="session-journey"
+              value={session.journeyId ?? ''}
+              onchange={(e) => linkJourney(e.currentTarget.value)}
+              ><option value="">Independent practice</option
+              >{#each compatibleJourneys as j}<option value={j.id}
+                  >{j.name}{j.archived ? ' · archived' : ''}</option
+                >{/each}</select
+            >
+            <button
+              class="secondary"
+              onclick={() => {
+                journeyId = session?.journeyId ?? ''
+                page = 'journeys'
+              }}
+              >{activeJourney ? 'View progress' : 'Create or view journeys'}
+              <Icon name="chart" size={16} /></button
+            >
+            <p>
+              {activeJourney
+                ? `${activeJourney.archived ? 'Archived journey. ' : ''}This session contributes to ${activeJourney.name}. Round and face are fixed; choose Independent practice to change them.`
+                : 'Link this session to a journey with the same round and target face, or create one for your next goal.'}
+            </p>
+            {#if activeJourney?.focus}<p>Focus: {activeJourney.focus}</p>{/if}
+          </section>
           <div class="round-bar">
             <div class="round-selector">
               <label for="round">ROUND</label><select
                 id="round"
+                disabled={!!activeJourney}
                 value={round.id}
                 onchange={(e) => selectRound(e.currentTarget)}
                 >{#each [{ label: 'NFAA', options: Object.values(rounds).filter((r) => !r.family.startsWith('usaa-')) }, { label: 'USA Archery · Indoor', options: Object.values(rounds).filter((r) => r.family === 'usaa-indoor') }, { label: 'USA Archery · Outdoor (senior)', options: Object.values(rounds).filter((r) => r.family === 'usaa-outdoor') }, { label: 'Your custom rounds', options: savedCustomRounds }] as group}{#if group.options.length}<optgroup
@@ -618,6 +755,7 @@
             <label for="target-face">TARGET FACE</label>
             <select
               id="target-face"
+              disabled={!!activeJourney}
               value={session.targetFace ?? 'single'}
               onchange={(e) =>
                 selectFace(e.currentTarget.value as TargetFaceId)}
@@ -1159,6 +1297,10 @@
                     >{date(past.createdAt)} · {time(past.createdAt)}</span
                   >
                   <h2>{sessionRound(past).name}</h2>
+                  {#if past.journeyId}<p>
+                      Journey: {journeys.find((j) => j.id === past.journeyId)
+                        ?.name ?? 'Unknown'}
+                    </p>{/if}
                   <p>{sessionRound(past).targetFace?.label}</p>
                   <p>
                     {ps.complete

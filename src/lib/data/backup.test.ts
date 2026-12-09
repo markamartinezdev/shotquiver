@@ -27,7 +27,7 @@ describe('JSON backups', () => {
     const s = createSession()
     const backup = makeBackup([s])
     const invalid = backup as any
-    if (kind === 'format') invalid.version = 2
+    if (kind === 'format') invalid.version = 99
     if (kind === 'round') s.roundId = 'unimplemented-round'
     if (kind === 'score')
       invalid.sessions[0].ends[0].arrows[0] = { score: '10' }

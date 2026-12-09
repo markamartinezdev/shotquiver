@@ -12,6 +12,7 @@ export interface End {
   committed: boolean
 }
 export interface Session {
+  journeyId?: string
   targetFace?: TargetFaceId
   customConfig?: CustomConfig
   fieldOrder?: number[]
@@ -22,6 +23,27 @@ export interface Session {
   notes: string
   shaftDiameterMm: number
   ends: End[]
+}
+export interface Journey {
+  milestones?: JourneyMilestone[]
+  id: string
+  name: string
+  roundId: string
+  targetFace: TargetFaceId
+  customConfig?: CustomConfig
+  competitionDate: string
+  goalScore: number | null
+  equipment: string
+  focus: string
+  archived: boolean
+  createdAt: string
+  updatedAt: string
+}
+export interface JourneyMilestone {
+  id: string
+  name: string
+  score: number
+  targetDate: string
 }
 export interface TargetRing {
   radius: number
