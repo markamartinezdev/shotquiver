@@ -92,6 +92,11 @@ export function validateJourney(value: unknown): Journey {
   const milestones: JourneyMilestone[] = values.map((m) => {
     if (
       !m ||
+      (m.kind !== undefined && !['score', 'process'].includes(m.kind)) ||
+      (m.requiredHits !== undefined &&
+        (!Number.isInteger(m.requiredHits) ||
+          m.requiredHits < 1 ||
+          m.requiredHits > 100)) ||
       typeof m.id !== 'string' ||
       !m.id ||
       m.id.length > 100 ||
@@ -111,6 +116,8 @@ export function validateJourney(value: unknown): Journey {
       name: m.name.trim(),
       score: m.score,
       targetDate: m.targetDate,
+      ...(m.kind !== undefined ? { kind: m.kind } : {}),
+      ...(m.requiredHits !== undefined ? { requiredHits: m.requiredHits } : {}),
     }
   })
   if (new Set(milestones.map((m) => m.id)).size !== milestones.length)
@@ -199,6 +206,23 @@ export function journeyStats(journey: Journey, sessions: Session[]) {
   const completed = entries.filter((e) => e.stats.complete)
   const scores = completed.map((e) => e.stats.total)
   const average = mean(scores)
+  const contexts = (['practice', 'competition', 'unspecified'] as const).map(
+    (type) => {
+      const subset = entries.filter(
+        (e) => (e.session.context?.type ?? 'unspecified') === type
+      )
+      const finished = subset.filter((e) => e.stats.complete)
+      return {
+        type,
+        sessions: subset.length,
+        completed: finished.length,
+        average: mean(finished.map((e) => e.stats.total)),
+        best: finished.length
+          ? Math.max(...finished.map((e) => e.stats.total))
+          : null,
+      }
+    }
+  )
   const recent = mean(scores.slice(-3))
   const previous = scores.length >= 6 ? mean(scores.slice(-6, -3)) : null
   const count = entries.reduce((sum, e) => sum + e.stats.count, 0)
@@ -245,13 +269,23 @@ export function journeyStats(journey: Journey, sessions: Session[]) {
     })
   return {
     entries,
-    milestones: (journey.milestones ?? []).map((m) => ({
-      ...m,
-      reachedAt:
-        completed.find((e) => e.stats.total >= m.score)?.session.createdAt ??
-        null,
-      hits: scores.filter((score) => score >= m.score).length,
-    })),
+    contexts,
+    milestones: (journey.milestones ?? []).map((m) => {
+      const hits =
+        m.kind === 'process'
+          ? entries.filter(
+              (e) =>
+                e.stats.count > 0 &&
+                e.session.context?.processCompleted &&
+                e.session.context.processMilestoneId === m.id
+            )
+          : completed.filter((e) => e.stats.total >= m.score)
+      return {
+        ...m,
+        reachedAt: hits[(m.requiredHits ?? 1) - 1]?.session.createdAt ?? null,
+        hits: hits.length,
+      }
+    }),
     completed,
     count,
     average,

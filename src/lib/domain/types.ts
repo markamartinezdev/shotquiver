@@ -12,6 +12,7 @@ export interface End {
   committed: boolean
 }
 export interface Session {
+  context?: SessionContext
   journeyId?: string
   targetFace?: TargetFaceId
   customConfig?: CustomConfig
@@ -40,10 +41,20 @@ export interface Journey {
   updatedAt: string
 }
 export interface JourneyMilestone {
+  kind?: 'score' | 'process'
+  requiredHits?: number
   id: string
   name: string
   score: number
   targetDate: string
+}
+export interface SessionContext {
+  type: 'practice' | 'competition'
+  equipment: string
+  conditions: string
+  focus: string
+  processMilestoneId: string
+  processCompleted: boolean
 }
 export interface TargetRing {
   radius: number

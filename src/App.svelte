@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SessionContext from './lib/components/SessionContext.svelte'
   import { onMount } from 'svelte'
   import { registerSW } from 'virtual:pwa-register'
   import Icon from './lib/components/Icon.svelte'
@@ -296,7 +297,12 @@
     )
     undoStack = undoStack.slice(0, -1)
     change(
-      { ...previous, notes: session.notes, journeyId: session.journeyId },
+      {
+        ...previous,
+        notes: session.notes,
+        journeyId: session.journeyId,
+        context: session.context,
+      },
       false
     )
     if (changedEnd >= 0) endIndex = changedEnd
@@ -1260,6 +1266,12 @@
               </div>
               <span class="muted">{session.notes.length} / 10,000</span>
             </div>
+            <SessionContext
+              {session}
+              journey={activeJourney}
+              onchange={(context) =>
+                session && change({ ...session, context }, false)}
+            />
             <label for="notes" class="sr-only">Session notes</label><textarea
               id="notes"
               maxlength="10000"

@@ -10,6 +10,7 @@
   import { sessionStats } from '../domain/scoring'
   import type { Journey, RoundDefinition, Session } from '../domain/types'
   import Icon from './Icon.svelte'
+  import { coachReport, sessionCsv, downloadReport } from '../domain/reports'
 
   let {
     journeys,
@@ -115,7 +116,11 @@
     draft = j
       ? {
           ...structuredClone(j),
-          milestones: structuredClone(j.milestones ?? []),
+          milestones: (j.milestones ?? []).map((m) => ({
+            ...m,
+            kind: m.kind ?? 'score',
+            requiredHits: m.requiredHits ?? 1,
+          })),
         }
       : createJourney(currentRound)
     error = ''
@@ -154,6 +159,8 @@
       {
         id: crypto.randomUUID(),
         name: `Milestone ${(draft.milestones?.length ?? 0) + 1}`,
+        kind: 'score',
+        requiredHits: 1,
         score:
           draftRound.ends * draftRound.arrowsPerEnd * draftRound.maxArrowScore,
         targetDate: '',
@@ -244,14 +251,23 @@
         >
       </div>
       <fieldset class="milestone-editor">
-        <legend>Score milestones (optional)</legend>
+        <legend>Milestones (optional)</legend>
         <p class="journey-help">
           Build stepping stones toward your competition. Use these instead of,
           or alongside, an overall goal score. A completed round at or above the
-          score reaches the milestone.
+          score counts toward score milestones. Process milestones use your
+          session check-in. Repetitions count across the whole journey, not
+          consecutive sessions.
         </p>
         {#each draft.milestones ?? [] as milestone, i (milestone.id)}
           <div class="milestone-fields">
+            <label
+              >Milestone {i + 1} type<select bind:value={milestone.kind}
+                ><option value="score">Score</option><option value="process"
+                  >Process</option
+                ></select
+              ></label
+            >
             <label
               >Milestone {i + 1} name<input
                 required
@@ -259,16 +275,26 @@
                 bind:value={milestone.name}
               /></label
             >
+            {#if milestone.kind !== 'process'}<label
+                >Milestone {i + 1} score<input
+                  required
+                  type="number"
+                  min="1"
+                  max={draftRound.ends *
+                    draftRound.arrowsPerEnd *
+                    draftRound.maxArrowScore}
+                  step="1"
+                  bind:value={milestone.score}
+                /></label
+              >{/if}
             <label
-              >Milestone {i + 1} score<input
+              >Milestone {i + 1} repetitions<input
                 required
                 type="number"
                 min="1"
-                max={draftRound.ends *
-                  draftRound.arrowsPerEnd *
-                  draftRound.maxArrowScore}
+                max="100"
                 step="1"
-                bind:value={milestone.score}
+                bind:value={milestone.requiredHits}
               /></label
             >
             <label
@@ -396,6 +422,26 @@
             })}
           >{selected.archived ? 'Restore journey' : 'Archive journey'}</button
         ><button class="secondary" onclick={onexport}>Export journal</button>
+        <button
+          class="secondary"
+          onclick={() =>
+            selected &&
+            downloadReport(
+              coachReport(selected, sessions),
+              'shotquiver-coach-report.html',
+              'text/html'
+            )}>Coach report</button
+        >
+        <button
+          class="secondary"
+          onclick={() =>
+            selected &&
+            downloadReport(
+              sessionCsv(selected, sessions),
+              'shotquiver-sessions.csv',
+              'text/csv'
+            )}>Session CSV</button
+        >
       </div>
     </section>
 
@@ -485,24 +531,28 @@
         <h2 id="milestones-heading">Your milestones</h2>
         <p class="journey-help">
           {stats.milestones.filter((m) => m.reachedAt).length} of {stats
-            .milestones.length} reached. Progress uses your best completed round;
-          unfinished sessions do not unlock milestones.
+            .milestones.length} reached. Score milestones require completed rounds.
+          Process milestones count self-reported check-ins on sessions with scored
+          arrows.
         </p>
         {#each stats.milestones as milestone}
           <article class:reached={!!milestone.reachedAt}>
             <div>
               <strong>{milestone.name}</strong><span
-                >{milestone.score} / {stats.max}</span
+                >{milestone.hits} / {milestone.requiredHits ?? 1}
+                {milestone.kind === 'process'
+                  ? 'check-ins'
+                  : `rounds ≥ ${milestone.score}`}</span
               >
             </div>
             <progress
-              max={milestone.score}
-              value={Math.min(milestone.score, stats.best ?? 0)}
+              max={milestone.requiredHits ?? 1}
+              value={Math.min(milestone.requiredHits ?? 1, milestone.hits)}
               aria-label={`${milestone.name} progress`}
             ></progress>
             <p>
               {milestone.reachedAt
-                ? `Reached ${date(milestone.reachedAt)} · ${milestone.hits} completed rounds at this score or higher`
+                ? `Reached ${date(milestone.reachedAt)}`
                 : 'In progress'}{milestone.targetDate
                 ? ` · Target ${date(milestone.targetDate)}`
                 : ''}
@@ -665,11 +715,87 @@
         </p>{/if}
     </section>
 
+    <section class="panel journey-insights" aria-labelledby="insights-heading">
+      <h2 id="insights-heading">Your training insights</h2>
+      <p>
+        Compare practice with competition. These use the same round and face;
+        equipment and conditions can still differ.
+      </p>
+      <div class="context-comparison">
+        {#each stats.contexts as context}
+          <article>
+            <h3>
+              {context.type === 'practice'
+                ? 'Practice'
+                : context.type === 'competition'
+                  ? 'Competition'
+                  : 'Type not recorded'}
+            </h3>
+            <strong
+              >{number(context.average)}
+              <small>/ {stats.max} average</small></strong
+            >
+            <p>
+              {context.completed} completed rounds · {context.sessions} sessions<br
+              />Best: {context.best ?? '—'}
+            </p>
+          </article>
+        {/each}
+      </div>
+      {#if stats.contexts[0].average !== null && stats.contexts[1].average !== null}
+        <p>
+          <strong
+            >Competition average is {Math.abs(
+              stats.contexts[1].average - stats.contexts[0].average
+            ).toFixed(1)} points {stats.contexts[1].average >=
+            stats.contexts[0].average
+              ? 'higher'
+              : 'lower'} than practice.</strong
+          > This describes these sessions; it does not identify a cause or predict
+          your next score.
+        </p>
+      {:else}<p class="journey-help">
+          Record completed practice and competition rounds to see the average
+          difference. Older sessions stay “Type not recorded” until you add
+          their session details.
+        </p>{/if}
+      <p class="journey-help">
+        Averages and best scores exclude unfinished rounds. Review the sample
+        counts before drawing conclusions. Use the session review below to
+        compare conditions, setup, focus, and process check-ins.
+      </p>
+      <details>
+        <summary>What to work on next</summary>
+        <ul>
+          <li>
+            Use your recent average and score variation alongside your personal
+            best. Repeated qualifying scores count toward your score milestones.
+          </li>
+          <li>
+            Review your miss rate and score distribution to choose a specific
+            focus for your next session.
+          </li>
+          <li>
+            Compare group spread with distance from center. Tight groups can
+            still be off-center; manually placed arrows are approximate.
+          </li>
+          <li>
+            Choose a process you can observe, such as following your shot
+            routine. Check it in after practice and review it alongside scores.
+          </li>
+        </ul>
+      </details>
+      <p class="journey-help">
+        To share these insights, download the Coach report or Session CSV above.
+        Open the report in a browser to print or save as PDF.
+      </p>
+    </section>
+
     <section
       class="panel journey-sessions"
       aria-labelledby="journey-sessions-heading"
     >
-      <h2 id="journey-sessions-heading">Practice along the way</h2>
+      <h2 id="journey-sessions-heading">Session review</h2>
       {#if !stats.entries.length}<p>
           No sessions yet. Start a journey session above, or link matching past
           sessions from Practice.
@@ -685,6 +811,37 @@
             {#if entry.session.notes}<p class="journey-session-note">
                 {entry.session.notes}
               </p>{/if}
+            <details class="session-review-details">
+              <summary
+                >{entry.session.context?.type === 'competition'
+                  ? 'Competition'
+                  : entry.session.context?.type === 'practice'
+                    ? 'Practice'
+                    : 'Type not recorded'} · Session details</summary
+              >
+              <p>
+                <strong>Equipment:</strong>
+                {entry.session.context?.equipment || 'Not recorded'}<br />
+                <strong>Conditions:</strong>
+                {entry.session.context?.conditions || 'Not recorded'}<br />
+                <strong>Focus:</strong>
+                {entry.session.context?.focus || 'Not recorded'}
+              </p>
+              {#if entry.session.context?.processMilestoneId}
+                <p>
+                  <strong>Process:</strong>
+                  {selected.milestones?.find(
+                    (m) => m.id === entry.session.context?.processMilestoneId
+                  )?.name ?? 'Milestone no longer in this journey'} — {entry
+                    .session.context.processCompleted
+                    ? 'Met (self-reported)'
+                    : 'Not marked met'}
+                </p>
+              {/if}
+              <p class="journey-help">
+                Use {entry.stats.complete ? 'Review' : 'Resume'} to update these details.
+              </p>
+            </details>
           </div>
           <button class="secondary" onclick={() => onopen(entry.session)}
             >{entry.stats.complete ? 'Review' : 'Resume'}</button

@@ -5,6 +5,36 @@
   --j-text: #273b30;
   color: var(--j-text);
 }
+.context-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.context-comparison article {
+  background: var(--j-soft);
+  padding: 16px;
+  border-radius: 8px;
+}
+.context-comparison h3 {
+  font-size: 15px;
+  margin-top: 0;
+}
+.context-comparison strong {
+  font-size: 22px;
+}
+.context-comparison small {
+  font-size: 12px;
+  font-weight: 400;
+}
+.journey-insights summary,
+.session-review-details summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.journey-insights li {
+  margin-bottom: 12px;
+  line-height: 1.6;
+}
 .journeys .panel {
   background: var(--j-surface);
   padding: 24px;

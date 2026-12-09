@@ -1,6 +1,7 @@
 import { sessionRound, endRound, validateCustom } from '../domain/rounds'
 import type { Journey, Session } from '../domain/types'
 import { assertJourneyLinks, validateJourney } from '../domain/journeys'
+import { validateContext } from '../domain/context'
 
 // Stable file-format identifier, retained across the ShotQuiver rebrand.
 export interface Backup {
@@ -131,6 +132,7 @@ export function parseArchive(text: string): {
   // Only retain known fields; imported objects never become application configuration.
   const sessions: Session[] = data.sessions.map((s: Session) => ({
     id: s.id,
+    ...(s.context !== undefined ? { context: validateContext(s.context) } : {}),
     roundId: s.roundId,
     ...(s.journeyId !== undefined ? { journeyId: s.journeyId } : {}),
     ...(s.targetFace !== undefined ? { targetFace: s.targetFace } : {}),

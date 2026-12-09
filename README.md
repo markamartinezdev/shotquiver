@@ -6,6 +6,10 @@ A mobile-first, local-first archery practice PWA built with Svelte 5, Vite, Type
 
 ## Run
 
+Journey coaching tools include repeatable score milestones and self-reported process milestones. Repetitions count across the journey (not consecutive sessions); process check-ins count once per session with at least one scored arrow. In Practice, open **Session details & process check-in** to record practice/competition, equipment, conditions, focus, and a process check-in. These fields are optional, persist offline, and round-trip through JSON backups.
+
+Journeys show training insights directly in the app: practice/competition averages with sample counts, existing score trends and group metrics, milestone progress, and expandable session context. Older sessions stay unclassified until edited. **Coach report** downloads an offline HTML report that can be printed/saved as PDF from a browser; **Session CSV** exports detailed rows for further analysis. Reports escape user text and CSV cells neutralize spreadsheet formulas.
+
 Previously named Trueflight. The existing IndexedDB database name and backup format identifier are retained. Database version 2 adds journeys without replacing existing sessions. New exports use the ShotQuiver filename and backup version 2; importing older version 1 session backups remains supported.
 
 Requires Node.js 20.19+ or 22.12+ and npm.
@@ -111,7 +115,7 @@ Application icons can be regenerated on Windows with `powershell -NoProfile -Exe
 ## Verification
 
 - `npm run check`: no errors or warnings.
-- `npm test`: 85 tests cover NFAA/USA Archery/custom round totals, face geometry, shaft contact, editing, backup validation, and IndexedDB operations. Journey cases cover format compatibility, goal validation, partial-round exclusion, weighted averages, score variation, physical grouping, archive behavior, legacy backups, v1 database migration, and atomic import rollback.
+- `npm test`: 90 tests cover NFAA/USA Archery/custom round totals, face geometry, shaft contact, editing, backup validation, and IndexedDB operations. Journey cases cover format compatibility, goal validation, partial-round exclusion, weighted averages, score variation, physical grouping, archive behavior, legacy backups, v1 database migration, and atomic import rollback.
 - `npm run build`: builds the static app, manifest, and precached service worker.
 - Chromium browser checks: a full 300/60-X round; previous-end editing and undo; clustered target placement, marker dragging, touch placement, 1 mm nudges, and clearing; invalid shaft input recovery; notes and scores surviving reload; offline reload and score entry; PWA update prompt; JSON export, duplicate-safe import, new-session import, and invalid backup rejection; history and keyboard dismissal of the native rules dialog.
 - Responsive checks at 320, 390, 768, and 1440 px show no page-level horizontal overflow. The full scorecard scrolls horizontally on narrow screens.
