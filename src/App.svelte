@@ -148,6 +148,7 @@
   let rulesDialog: HTMLDialogElement
   let installPrompt = $state.raw<InstallPrompt | null>(null)
   let appInstalled = $state(false)
+  let installedViewportHeight = $state<number | null>(null)
   let importBusy = $state(false)
   let fileInput: HTMLInputElement
   let queue = Promise.resolve()
@@ -643,13 +644,24 @@
     const appDisplay = window.matchMedia(
       '(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)'
     )
+    const isStandalone = () =>
+      appDisplay.matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    const viewport = window.visualViewport
+    const updateInstalledViewport = () => {
+      installedViewportHeight =
+        isStandalone() && viewport?.scale === 1 && viewport.height > 0
+          ? Math.floor(viewport.height)
+          : null
+    }
     const updateDisplay = () => {
-      appInstalled =
-        appDisplay.matches ||
-        (navigator as Navigator & { standalone?: boolean }).standalone === true
+      appInstalled = isStandalone()
+      updateInstalledViewport()
     }
     updateDisplay()
     appDisplay.addEventListener('change', updateDisplay)
+    viewport?.addEventListener('resize', updateInstalledViewport)
+    window.addEventListener('pageshow', updateInstalledViewport)
     const goOnline = () => {
       online = true
     }
@@ -698,6 +710,8 @@
       window.removeEventListener('beforeinstallprompt', install)
       window.removeEventListener('appinstalled', installed)
       appDisplay.removeEventListener('change', updateDisplay)
+      viewport?.removeEventListener('resize', updateInstalledViewport)
+      window.removeEventListener('pageshow', updateInstalledViewport)
     }
   })
 </script>
@@ -719,7 +733,12 @@
   </div>
 {/snippet}
 
-<div class="app-shell">
+<div
+  class="app-shell"
+  style:--installed-viewport-height={installedViewportHeight === null
+    ? null
+    : `${installedViewportHeight}px`}
+>
   <aside class="sidebar">
     <div class="brand-row">
       <a

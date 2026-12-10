@@ -93,8 +93,19 @@
   overflow: hidden;
 }
 @media (max-width: 740px) {
+  .app-shell {
+    --score-entry-height: min(100dvh, var(--installed-viewport-height, 100dvh));
+    --viewport-bottom-gap: calc(100dvh - var(--score-entry-height));
+  }
+  .page-content {
+    padding-bottom: calc(
+      15px + env(safe-area-inset-bottom) + var(--viewport-bottom-gap)
+    );
+  }
   .scoring-surface {
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+    padding-bottom: calc(
+      90px + env(safe-area-inset-bottom) + var(--viewport-bottom-gap)
+    );
   }
   .scoring-surface .practice-grid {
     margin: 0;
@@ -116,7 +127,7 @@
     inset: 0;
     width: auto;
     height: 100vh;
-    height: 100dvh;
+    height: var(--score-entry-height, 100dvh);
     max-height: none;
     display: flex;
     flex-direction: column;
@@ -136,7 +147,9 @@
     position: fixed;
     z-index: 66;
     left: 12px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    bottom: calc(
+      12px + env(safe-area-inset-bottom) + var(--viewport-bottom-gap)
+    );
     min-height: 44px;
     padding: 10px 16px;
     border-radius: 24px;
