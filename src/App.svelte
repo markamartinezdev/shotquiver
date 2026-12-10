@@ -4,6 +4,7 @@
   import { registerSW } from 'virtual:pwa-register'
   import Icon from './lib/components/Icon.svelte'
   import Target from './lib/components/Target.svelte'
+  import TargetReview from './lib/components/TargetReview.svelte'
   import CustomBuilder from './lib/components/CustomBuilder.svelte'
   import InstallApp from './lib/components/InstallApp.svelte'
   import USAARules from './lib/components/USAARules.svelte'
@@ -71,9 +72,7 @@
   let entryPanel: HTMLElement | undefined = $state()
   let mobileScreen = $state(false)
   const scoringPage = $derived(page === 'practice' || page === 'scorecard')
-  const reviewingRound = $derived(
-    session ? endRound(session, reviewEnd) : indoor300
-  )
+
   $effect(() => {
     if (
       !entryPanel ||
@@ -1258,55 +1257,12 @@
             >
           </div>
           {#if reviewView === 'target'}
-            {@const reviewed = session.ends[reviewEnd]}
-            {@const reviewedStats = endStats(reviewed, round)}
-            <section class="panel review-target" aria-label="End target review">
-              <div class="panel-heading">
-                <h2>{unitLabel} {reviewEnd + 1}</h2>
-                <label
-                  >Review {unitLabel.toLowerCase()}<select
-                    value={reviewEnd}
-                    onchange={(e) =>
-                      (reviewEnd = Number(e.currentTarget.value))}
-                    >{#each session.ends as e, i}<option value={i}
-                        >{unitLabel}
-                        {i + 1}{e.arrows.some(Boolean)
-                          ? ` · ${endStats(e, round).total} points`
-                          : ' · No scores'}</option
-                      >{/each}</select
-                  ></label
-                >
-              </div>
-              <Target
-                round={reviewingRound}
-                arrows={reviewed.arrows}
-                selected={null}
-                interactive={false}
-                shaftDiameterMm={session.shaftDiameterMm}
-                onplace={() => {}}
-                onselect={() => {}}
-              />
-              <p>
-                {reviewingRound.targetFace?.label} · {reviewingRound.distance} · {reviewedStats.total}
-                points
-              </p>
-              <div
-                class="review-arrow-scores"
-                aria-label="Reviewed arrow scores"
-              >
-                {#each reviewedStats.arrows as arrow, i}<span
-                    >{i + 1}: <strong>{arrow?.score ?? '—'}</strong></span
-                  >{/each}
-              </div>
-              {#if !reviewed.arrows.some((a) => a?.position)}<p class="muted">
-                  {reviewedStats.count
-                    ? 'Scores were entered without positions. No arrow locations to display.'
-                    : 'No arrows recorded for this end yet.'}
-                </p>{/if}
-              <button class="secondary" onclick={() => editEnd(reviewEnd)}
-                >Edit this {unitLabel.toLowerCase()}</button
-              >
-            </section>
+            <TargetReview
+              {session}
+              bind:selectedEnd={reviewEnd}
+              {unitLabel}
+              onedit={editEnd}
+            />
           {:else}
             <section
               class="panel scorecard-panel"

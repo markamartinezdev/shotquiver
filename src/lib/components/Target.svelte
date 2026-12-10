@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Arrow, Position, RoundDefinition } from '../domain/types'
+  import { targetHotspots } from '../domain/target-review'
   let {
     round,
     arrows,
@@ -9,6 +10,8 @@
     onplace,
     onselect,
     compactMargin = false,
+    hotspots = false,
+    denseMarkers = false,
   }: {
     round: RoundDefinition
     arrows: (Arrow | null)[]
@@ -18,8 +21,15 @@
     onplace: (position: Position) => void
     onselect: (index: number) => void
     compactMargin?: boolean
+    hotspots?: boolean
+    denseMarkers?: boolean
   } = $props()
   const shadowId = $props.id()
+  const heat = $derived(
+    hotspots
+      ? targetHotspots(arrows.flatMap((a) => (a?.position ? [a.position] : [])))
+      : []
+  )
   let svg: SVGSVGElement
   let dragging = $state<number | null>(null)
   let draft = $state<Position | null>(null)
@@ -98,6 +108,12 @@
           stdDeviation="4"
           flood-opacity=".12"
         /></filter
+      ><filter
+        id={`${shadowId}-heat`}
+        x="-10%"
+        y="-10%"
+        width="120%"
+        height="120%"><feGaussianBlur stdDeviation="1.4" /></filter
       ></defs
     >
     {#if layout.id === 'five-spot'}<rect
@@ -159,6 +175,21 @@
               font-size="5">{ring.score}</text
             >{/if}{/each}
       </g>{/each}
+    {#if hotspots}<g
+        class="hotspot-layer"
+        filter={`url(#${shadowId}-heat)`}
+        pointer-events="none"
+        aria-label="Arrow concentration hotspots"
+      >
+        {#each heat as cell}<rect
+            x={cell.x * 100 - 2.5}
+            y={cell.y * 100 - 2.5}
+            width="5.1"
+            height="5.1"
+            fill={`hsl(${50 * (1 - cell.intensity)} 100% 50%)`}
+            opacity={cell.intensity * 0.8}
+          />{/each}
+      </g>{/if}
     {#each arrows as arrow, i}
       {#if arrow?.position && dragging !== i}
         <g
@@ -167,26 +198,35 @@
           class="arrow-marker"
           transform={`translate(${arrow.position.x * 100},${arrow.position.y * 100})`}
         >
-          <circle r="18" fill="transparent" />
-          <circle
-            r={Math.max((shaftDiameterMm * 10) / layout.boardDiameterCm, 1)}
-            fill="#182d27"
-            stroke="#f4ff96"
-            stroke-width=".7"
-          />
-          <circle
-            r="5"
-            fill={selected === i ? '#e8f795' : '#233f34'}
-            stroke="#f9fff0"
-            stroke-width=".7"
-          />
-          <text
-            y="1.8"
-            text-anchor="middle"
-            font-size="5.5"
-            font-weight="700"
-            fill={selected === i ? '#233f34' : '#fff'}>{i + 1}</text
-          >
+          {#if denseMarkers && !interactive}
+            <circle
+              r="1.8"
+              fill="#172e34"
+              stroke="#fff"
+              stroke-width=".5"
+            /><title>Arrow {i + 1}: {arrow.score}</title>
+          {:else}
+            <circle r="18" fill="transparent" />
+            <circle
+              r={Math.max((shaftDiameterMm * 10) / layout.boardDiameterCm, 1)}
+              fill="#182d27"
+              stroke="#f4ff96"
+              stroke-width=".7"
+            />
+            <circle
+              r="5"
+              fill={selected === i ? '#e8f795' : '#233f34'}
+              stroke="#f9fff0"
+              stroke-width=".7"
+            />
+            <text
+              y="1.8"
+              text-anchor="middle"
+              font-size="5.5"
+              font-weight="700"
+              fill={selected === i ? '#233f34' : '#fff'}>{i + 1}</text
+            >
+          {/if}
         </g>
       {/if}
     {/each}

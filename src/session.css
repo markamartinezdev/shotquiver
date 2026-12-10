@@ -38,7 +38,7 @@
 }
 .review-tabs .chosen {
   background: var(--green);
-  color: var(--surface);
+  color: var(--surface, #fff);
 }
 .review-target {
   padding: 20px;
