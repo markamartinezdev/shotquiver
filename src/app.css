@@ -1620,7 +1620,8 @@ textarea::placeholder {
     position: static;
     width: 100%;
     height: auto;
-    padding: env(safe-area-inset-top) 20px 0;
+    --sidebar-inset: 20px;
+    padding: env(safe-area-inset-top) var(--sidebar-inset) 0;
     border-right: 0;
     border-bottom: 1px solid var(--line);
     background: #fcfdf9;
@@ -1657,7 +1658,8 @@ textarea::placeholder {
   nav {
     flex-direction: row;
     gap: 7px;
-    margin: 0 -4px;
+    margin-inline: calc(-1 * var(--sidebar-inset));
+    padding-inline: calc(var(--sidebar-inset) - 4px);
   }
   nav button {
     flex: 1;
@@ -2083,8 +2085,7 @@ textarea::placeholder {
     padding-right: 12px;
   }
   .sidebar {
-    padding-left: 16px;
-    padding-right: 16px;
+    --sidebar-inset: 16px;
   }
   .page-heading h1 {
     font-size: 22px;
