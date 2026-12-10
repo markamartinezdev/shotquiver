@@ -1622,8 +1622,8 @@ textarea::placeholder {
     justify-content: flex-start;
     gap: 8px;
     margin: 0;
-    padding: 8px 0 4px;
-    min-height: 56px;
+    padding: 12px 0 8px;
+    min-height: 64px;
   }
   .brand-copy {
     display: flex;
