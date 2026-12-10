@@ -64,6 +64,69 @@
   let endIndex = $state(0)
   let selected = $state<number | null>(null)
   let mode = $state<'buttons' | 'target'>('buttons')
+  let sessionSetup = $state(true)
+  let entryExpanded = $state(true)
+  let reviewView = $state<'scorecard' | 'target'>('scorecard')
+  let reviewEnd = $state(0)
+  let entryPanel: HTMLElement | undefined = $state()
+  let mobileScreen = $state(false)
+  const scoringPage = $derived(page === 'practice' || page === 'scorecard')
+  const reviewingRound = $derived(
+    session ? endRound(session, reviewEnd) : indoor300
+  )
+  $effect(() => {
+    if (
+      !entryPanel ||
+      !mobileScreen ||
+      !scoringPage ||
+      sessionSetup ||
+      !entryExpanded
+    )
+      return
+    const panel = entryPanel
+    const previous = document.activeElement as HTMLElement | null
+    const oldOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    panel
+      .querySelector<HTMLButtonElement>('.entry-minimize')
+      ?.focus({ preventScroll: true })
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        entryExpanded = false
+      }
+      if (event.key !== 'Tab') return
+      const controls = [
+        ...panel.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input, select'
+        ),
+        ...document.querySelectorAll<HTMLElement>('.entry-fab'),
+      ].filter((el) => el.getClientRects().length)
+      const first = controls[0],
+        last = controls.at(-1)
+      if (
+        event.shiftKey &&
+        (document.activeElement === first ||
+          !controls.includes(document.activeElement as HTMLElement))
+      ) {
+        event.preventDefault()
+        last?.focus()
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last ||
+          !controls.includes(document.activeElement as HTMLElement))
+      ) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+    document.addEventListener('keydown', keys)
+    return () => {
+      document.body.style.overflow = oldOverflow
+      document.removeEventListener('keydown', keys)
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
+    }
+  })
   let undoStack = $state.raw<Session[]>([])
   let loading = $state(true)
   let loadError = $state(false)
@@ -165,6 +228,10 @@
   }
   function openSession(s: Session) {
     session = s
+    sessionSetup = sessionStats(s).count === 0
+    entryExpanded = !sessionStats(s).complete
+    reviewView = 'scorecard'
+    reviewEnd = firstOpenEnd(s)
     showJourneyControls = !!s.journeyId
     endIndex = firstOpenEnd(s)
     selected = null
@@ -321,6 +388,7 @@
     const open = next.ends.findIndex((e) => !e.committed)
     if (open < 0) {
       page = 'scorecard'
+      entryExpanded = false
       notify('Round complete. Great work on the line.')
     } else {
       endIndex = open
@@ -333,6 +401,8 @@
     }
   }
   function editEnd(index: number) {
+    sessionSetup = false
+    entryExpanded = true
     endIndex = index
     selected = null
     page = 'practice'
@@ -483,6 +553,10 @@
 
   onMount(() => {
     void initialize()
+    const mobileQuery = window.matchMedia('(max-width: 740px)')
+    const updateMobile = () => (mobileScreen = mobileQuery.matches)
+    updateMobile()
+    mobileQuery.addEventListener('change', updateMobile)
     const appDisplay = window.matchMedia(
       '(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)'
     )
@@ -533,6 +607,7 @@
       },
     })
     return () => {
+      mobileQuery.removeEventListener('change', updateMobile)
       clearTimeout(messageTimer)
       window.removeEventListener('beforeunload', protectPendingSave)
       window.removeEventListener('online', goOnline)
@@ -638,7 +713,11 @@
         >
       </div>
     {:else if session && stats && currentEnd && currentStats}
-      <div class="page-content">
+      <div
+        class="page-content"
+        class:scoring-surface={scoringPage && !sessionSetup}
+        class:entry-expanded={entryExpanded}
+      >
         {#if storageError}<div class="notice error-notice" role="alert">
             <span
               >Changes are in memory but could not be saved. Export a backup
@@ -690,7 +769,10 @@
             >{/if}
         </div>
 
-        <InstallApp bind:prompt={installPrompt} installed={appInstalled} />
+        {#if !scoringPage || sessionSetup}<InstallApp
+            bind:prompt={installPrompt}
+            installed={appInstalled}
+          />{/if}
 
         {#if page === 'home'}
           <Dashboard
@@ -720,100 +802,125 @@
             {importBusy}
           />
         {:else if page !== 'history'}
-          <section class="journey-link" aria-label="Session journey">
-            <label class="journey-opt-in"
-              ><input
-                type="checkbox"
-                checked={showJourneyControls || !!activeJourney}
-                onchange={(e) => {
-                  showJourneyControls = e.currentTarget.checked
-                  if (!showJourneyControls) linkJourney('')
-                }}
-              /> Track this session in a Journey</label
-            >
-            {#if showJourneyControls || activeJourney}
-              <label for="session-journey">THIS SESSION’S JOURNEY</label>
-              <select
-                id="session-journey"
-                value={session.journeyId ?? ''}
-                onchange={(e) => linkJourney(e.currentTarget.value)}
-                ><option value="">No Journey</option
-                >{#each compatibleJourneys as j}<option value={j.id}
-                    >{j.name}{j.archived ? ' · archived' : ''}</option
-                  >{/each}</select
+          {#if sessionSetup}
+            <section class="journey-link" aria-label="Session journey">
+              <label class="journey-opt-in"
+                ><input
+                  type="checkbox"
+                  checked={showJourneyControls || !!activeJourney}
+                  onchange={(e) => {
+                    showJourneyControls = e.currentTarget.checked
+                    if (!showJourneyControls) linkJourney('')
+                  }}
+                /> Track this session in a Journey</label
               >
+              {#if showJourneyControls || activeJourney}
+                <label for="session-journey">THIS SESSION’S JOURNEY</label>
+                <select
+                  id="session-journey"
+                  value={session.journeyId ?? ''}
+                  onchange={(e) => linkJourney(e.currentTarget.value)}
+                  ><option value="">No Journey</option
+                  >{#each compatibleJourneys as j}<option value={j.id}
+                      >{j.name}{j.archived ? ' · archived' : ''}</option
+                    >{/each}</select
+                >
+                <button
+                  class="secondary"
+                  onclick={() => {
+                    journeyId = session?.journeyId ?? ''
+                    page = 'journeys'
+                  }}
+                  >{activeJourney ? 'View progress' : 'Create or view journeys'}
+                  <Icon name="chart" size={16} /></button
+                >
+                <p>
+                  {activeJourney
+                    ? `${activeJourney.archived ? 'Archived journey. ' : ''}This session contributes to ${activeJourney.name}. Turn off Journey tracking to unlink it and unlock the round and target face. Your scores stay saved.`
+                    : 'Choose a Journey for this session, or leave it as No Journey. Only Journeys with the same round and target face are listed.'}
+                </p>
+                {#if activeJourney?.focus}<p>
+                    Focus: {activeJourney.focus}
+                  </p>{/if}
+              {:else}<p>
+                  No Journey · This session is saved independently.
+                </p>{/if}
+            </section>
+            <div class="round-bar">
+              <div class="round-selector">
+                <label for="round">ROUND</label><select
+                  id="round"
+                  disabled={!!activeJourney}
+                  value={round.id}
+                  onchange={(e) => selectRound(e.currentTarget)}
+                  >{#each [{ label: 'NFAA', options: Object.values(rounds).filter((r) => !r.family.startsWith('usaa-')) }, { label: 'USA Archery · Indoor', options: Object.values(rounds).filter((r) => r.family === 'usaa-indoor') }, { label: 'USA Archery · Outdoor (senior)', options: Object.values(rounds).filter((r) => r.family === 'usaa-outdoor') }, { label: 'Your custom rounds', options: savedCustomRounds }] as group}{#if group.options.length}<optgroup
+                        label={group.label}
+                        >{#each group.options as option}<option
+                            value={option.id}>{option.name}</option
+                          >{/each}</optgroup
+                      >{/if}{/each}<option value="new-custom"
+                    >＋ Build custom round…</option
+                  >{#each futureRounds as name}<option disabled
+                      >{name} · coming later</option
+                    >{/each}</select
+                >
+              </div>
+              <div class="round-details">
+                <span>{round.distance}</span><i></i><span
+                  >{round.ends} × {round.arrowsPerEnd} arrows</span
+                >
+              </div>
               <button
-                class="secondary"
-                onclick={() => {
-                  journeyId = session?.journeyId ?? ''
-                  page = 'journeys'
-                }}
-                >{activeJourney ? 'View progress' : 'Create or view journeys'}
-                <Icon name="chart" size={16} /></button
-              >
-              <p>
-                {activeJourney
-                  ? `${activeJourney.archived ? 'Archived journey. ' : ''}This session contributes to ${activeJourney.name}. Turn off Journey tracking to unlink it and unlock the round and target face. Your scores stay saved.`
-                  : 'Choose a Journey for this session, or leave it as No Journey. Only Journeys with the same round and target face are listed.'}
-              </p>
-              {#if activeJourney?.focus}<p>Focus: {activeJourney.focus}</p>{/if}
-            {:else}<p>No Journey · This session is saved independently.</p>{/if}
-          </section>
-          <div class="round-bar">
-            <div class="round-selector">
-              <label for="round">ROUND</label><select
-                id="round"
-                disabled={!!activeJourney}
-                value={round.id}
-                onchange={(e) => selectRound(e.currentTarget)}
-                >{#each [{ label: 'NFAA', options: Object.values(rounds).filter((r) => !r.family.startsWith('usaa-')) }, { label: 'USA Archery · Indoor', options: Object.values(rounds).filter((r) => r.family === 'usaa-indoor') }, { label: 'USA Archery · Outdoor (senior)', options: Object.values(rounds).filter((r) => r.family === 'usaa-outdoor') }, { label: 'Your custom rounds', options: savedCustomRounds }] as group}{#if group.options.length}<optgroup
-                      label={group.label}
-                      >{#each group.options as option}<option value={option.id}
-                          >{option.name}</option
-                        >{/each}</optgroup
-                    >{/if}{/each}<option value="new-custom"
-                  >＋ Build custom round…</option
-                >{#each futureRounds as name}<option disabled
-                    >{name} · coming later</option
-                  >{/each}</select
+                class="icon-button round-info"
+                aria-label="Read official scoring rules"
+                onclick={() => (rulesOpen = true)}
+                ><Icon name="info" size={19} /></button
               >
             </div>
-            <div class="round-details">
-              <span>{round.distance}</span><i></i><span
-                >{round.ends} × {round.arrowsPerEnd} arrows</span
+
+            <div class="face-selector">
+              <label for="target-face">TARGET FACE</label>
+              <select
+                id="target-face"
+                disabled={!!activeJourney}
+                value={session.targetFace ?? 'single'}
+                onchange={(e) =>
+                  selectFace(e.currentTarget.value as TargetFaceId)}
               >
+                {#each faceOptions as option}<option value={option.id}
+                    >{option.label}</option
+                  >{/each}
+              </select>
+              <p>
+                {#if isUSAA}{round.name}.
+                {/if}
+                {round.family === 'field'
+                  ? 'Face size follows the course layout. '
+                  : ''}{stats.count
+                  ? 'Changing face starts a new session; this scorecard stays in History.'
+                  : 'Choose your face before scoring.'}
+              </p>
             </div>
             <button
-              class="icon-button round-info"
-              aria-label="Read official scoring rules"
-              onclick={() => (rulesOpen = true)}
-              ><Icon name="info" size={19} /></button
+              class="primary begin-scoring"
+              onclick={() => {
+                sessionSetup = false
+                entryExpanded = true
+              }}>Start scoring <Icon name="arrow" size={18} /></button
             >
-          </div>
-
-          <div class="face-selector">
-            <label for="target-face">TARGET FACE</label>
-            <select
-              id="target-face"
-              disabled={!!activeJourney}
-              value={session.targetFace ?? 'single'}
-              onchange={(e) =>
-                selectFace(e.currentTarget.value as TargetFaceId)}
-            >
-              {#each faceOptions as option}<option value={option.id}
-                  >{option.label}</option
-                >{/each}
-            </select>
-            <p>
-              {#if isUSAA}{round.name}.
-              {/if}
-              {round.family === 'field'
-                ? 'Face size follows the course layout. '
-                : ''}{stats.count
-                ? 'Changing face starts a new session; this scorecard stays in History.'
-                : 'Choose your face before scoring.'}
-            </p>
-          </div>
+          {:else}
+            <section class="session-summary" aria-label="Session summary">
+              <div>
+                <strong>{round.name}</strong><span
+                  >{round.targetFace?.label ?? 'Single spot'} · {round.distance}</span
+                >{#if activeJourney}<span>Journey: {activeJourney.name}</span
+                  >{/if}
+              </div>
+              <button class="secondary" onclick={() => (sessionSetup = true)}
+                >Session settings</button
+              >
+            </section>
+          {/if}
           <section class="stats-grid" aria-label="Round statistics">
             <div class="stat-card total-stat">
               <span class="stat-label"
@@ -883,9 +990,15 @@
             </div>
           </section>
 
-          {#if page === 'practice'}
+          {#if !sessionSetup}
             <div class="practice-grid" class:placing={mode === 'target'}>
-              <section class="panel entry-panel" aria-labelledby="end-heading">
+              <section
+                bind:this={entryPanel}
+                id="score-entry"
+                class="panel entry-panel floating-entry"
+                class:entry-minimized={!entryExpanded}
+                aria-labelledby="end-heading"
+              >
                 <div class="panel-heading">
                   <div>
                     <span class="eyebrow">ON THE LINE</span>
@@ -902,6 +1015,12 @@
                         : 'In progress'}</span
                   >
                 </div>
+                <button
+                  class="entry-minimize secondary"
+                  aria-label="Minimize score entry"
+                  onclick={() => (entryExpanded = false)}
+                  ><Icon name="chevron" size={16} /> Minimize</button
+                >
                 <div class="station-details">
                   {#if station && session.fieldOrder}
                     <label
@@ -1032,17 +1151,6 @@
                         /> mm</label
                       >
                     </div>
-                    <div
-                      class="compact-scores"
-                      aria-label="Direct score override"
-                    >
-                      {#each round.scores as value}<button
-                          disabled={nextSlot < 0}
-                          aria-label={`Score ${value === 'M' ? 'Miss' : value}`}
-                          onclick={() => score(value)}
-                          >{value === 'M' ? 'Miss' : value}</button
-                        >{/each}
-                    </div>
                   </div>
                 {/if}
                 {#if selected !== null}<div class="edit-tools">
@@ -1118,179 +1226,206 @@
                   automatically.
                 </p>
               </section>
-
-              <section
-                class="panel target-panel"
-                aria-labelledby="target-heading"
-              >
-                <div class="panel-heading">
-                  <div>
-                    <span class="eyebrow">THE FACE</span>
-                    <h2 id="target-heading">A clearer picture.</h2>
-                  </div>
-                  <span class="target-badge"
-                    >{faceRound.targetDiameterCm} cm{session.targetFace ===
-                    'four-face'
-                      ? ' each'
-                      : ''}</span
-                  >
-                </div>
-                <Target
-                  round={faceRound}
-                  arrows={currentEnd.arrows}
-                  {selected}
-                  interactive={mode === 'target'}
-                  shaftDiameterMm={session.shaftDiameterMm}
-                  onplace={place}
-                  onselect={(i) => (selected = i)}
-                />
-                <div class="target-caption">
-                  <span class="status-dot blue"></span>
-                  {round.targetFace?.label ?? 'Single spot'}
-                  <span class="muted">·</span>
-                  {faceRound.distance}
-                </div>
-                <p class="target-help">
-                  {mode === 'target'
-                    ? 'Tap any spot · drag to refine · outside scoring circles = miss'
-                    : 'Switch to target placement to map your arrows.'}
-                </p>
-                <div class="target-legend">
-                  <span
-                    >{round.scores.filter((s) => s !== 'M').join(' · ')}</span
-                  ><label
-                    >Shaft <input
-                      type="number"
-                      min="0"
-                      max="15"
-                      step="0.1"
-                      value={session.shaftDiameterMm}
-                      onchange={(e) => setShaft(e.currentTarget)}
-                      aria-label="Arrow shaft diameter in millimeters"
-                    /> mm</label
-                  >
-                </div>
-                <p class="line-rule">
-                  A shaft touching a ring earns the higher value.
-                </p>
-              </section>
             </div>
           {/if}
 
-          <section
-            class="panel scorecard-panel"
-            aria-labelledby="scorecard-heading"
-          >
-            <div class="panel-heading">
-              <div>
-                <span class="eyebrow">THE WHOLE PICTURE</span>
-                <h2 id="scorecard-heading">Scorecard</h2>
-              </div>
-              <span class="muted scorecard-tip"
-                >Select a {unitLabel.toLowerCase()} to edit <Icon
-                  name="chevron"
-                  size={15}
-                /></span
-              >
-            </div>
-            <div class="table-scroll">
-              <table
-                style={`min-width:${Math.max(480, round.arrowsPerEnd * 42 + 160)}px`}
-              >
-                <caption class="sr-only"
-                  >{round.name} scorecard with {round.ends}
-                  {unitLabel.toLowerCase()}s, arrow scores, totals, tie counts
-                  and running totals</caption
-                ><thead
-                  ><tr
-                    ><th scope="col">{unitLabel.toUpperCase()}</th
-                    >{#each Array.from({ length: round.arrowsPerEnd }, (_, i) => i + 1) as a}<th
-                        scope="col">{a}</th
-                      >{/each}<th scope="col">TOTAL</th>{#if isUSAA}<th
-                        scope="col">10s</th
-                      >{/if}<th scope="col">{usaaIndoor ? '9s' : 'X'}</th><th
-                      scope="col">RUNNING</th
-                    ></tr
-                  ></thead
-                ><tbody
-                  >{#each session.ends as end, i}{@const es = endStats(
-                      end,
-                      round
-                    )}<tr
-                      class:current-row={page === 'practice' && endIndex === i}
-                      class:game-start={i > 0 &&
-                        i %
-                          (round.family === 'field'
-                            ? 14
-                            : usaaIndoor
-                              ? 10
-                              : isUSAA
-                                ? 6
-                                : 4) ===
-                          0}
-                      ><th scope="row"
-                        ><button
-                          aria-label={`Edit ${unitLabel.toLowerCase()} ${i + 1}`}
-                          onclick={() => editEnd(i)}
-                          >{String(i + 1).padStart(
-                            2,
-                            '0'
-                          )}{#if end.committed}<span class="table-check"
-                              ><Icon name="check" size={12} /></span
-                            >{/if}</button
-                        >{#if round.stations}<small class="station-row"
-                            >{endRound(session, i).distance}<br />{endRound(
-                              session,
-                              i
-                            ).targetDiameterCm} cm</small
-                          >{/if}</th
-                      >{#each es.arrows as a}<td
-                          ><span
-                            class:x-chip={a?.score === 'X'}
-                            class:empty-cell={!a}>{a?.score ?? '–'}</span
-                          ></td
-                        >{/each}<td class="cell-total"
-                        >{es.count ? es.total : '–'}</td
-                      >{#if isUSAA}<td>{es.count ? es.tens : '–'}</td>{/if}<td
-                        >{es.count ? (usaaIndoor ? es.nines : es.xs) : '–'}</td
-                      ><td class="running-total"
-                        >{es.count
-                          ? session.ends
-                              .slice(0, i + 1)
-                              .reduce(
-                                (sum, e) => sum + endStats(e, round).total,
-                                0
-                              )
-                          : '–'}</td
-                      ></tr
-                    >{/each}</tbody
-                ><tfoot
-                  ><tr
-                    ><th scope="row" colspan={round.arrowsPerEnd + 1}
-                      >{stats.complete ? 'FINAL SCORE' : 'ROUND TOTAL'}</th
-                    ><td>{stats.total}</td>{#if isUSAA}<td>{stats.tens}</td
-                      >{/if}<td>{usaaIndoor ? stats.nines : stats.xs}</td><td
-                      >{stats.total}<small> / {stats.max}</small></td
-                    ></tr
-                  ></tfoot
+          {#if !sessionSetup}
+            <button
+              class="entry-fab primary"
+              aria-controls="score-entry"
+              aria-expanded={entryExpanded}
+              onclick={() => (entryExpanded = !entryExpanded)}
+              ><Icon name="keyboard" size={19} />{entryExpanded
+                ? 'Hide entry'
+                : `Score ${unitLabel.toLowerCase()} ${endIndex + 1}`}</button
+            >
+          {/if}
+          <div class="review-tabs" aria-label="End review view">
+            <button
+              class:chosen={reviewView === 'scorecard'}
+              aria-pressed={reviewView === 'scorecard'}
+              onclick={() => (reviewView = 'scorecard')}
+              ><Icon name="grid" size={18} />Scorecard</button
+            >
+            <button
+              class:chosen={reviewView === 'target'}
+              aria-pressed={reviewView === 'target'}
+              onclick={() => {
+                reviewView = 'target'
+                reviewEnd = endIndex
+              }}><Icon name="target" size={18} />Target face</button
+            >
+          </div>
+          {#if reviewView === 'target'}
+            {@const reviewed = session.ends[reviewEnd]}
+            {@const reviewedStats = endStats(reviewed, round)}
+            <section class="panel review-target" aria-label="End target review">
+              <div class="panel-heading">
+                <h2>{unitLabel} {reviewEnd + 1}</h2>
+                <label
+                  >Review {unitLabel.toLowerCase()}<select
+                    value={reviewEnd}
+                    onchange={(e) =>
+                      (reviewEnd = Number(e.currentTarget.value))}
+                    >{#each session.ends as e, i}<option value={i}
+                        >{unitLabel}
+                        {i + 1}{e.arrows.some(Boolean)
+                          ? ` · ${endStats(e, round).total} points`
+                          : ' · No scores'}</option
+                      >{/each}</select
+                  ></label
                 >
-              </table>
-            </div>
-            <div class="scorecard-footer">
-              <span
-                ><Icon name="info" size={15} />
-                {round.ends}
-                {unitLabel.toLowerCase()}s · {round.arrowsPerEnd} arrows each{round.scores.includes(
-                  'X'
-                )
-                  ? ` · X = ${round.points('X')} points`
-                  : ''}</span
-              ><button onclick={exportData}
-                ><Icon name="download" size={16} /> Export JSON</button
+              </div>
+              <Target
+                round={reviewingRound}
+                arrows={reviewed.arrows}
+                selected={null}
+                interactive={false}
+                shaftDiameterMm={session.shaftDiameterMm}
+                onplace={() => {}}
+                onselect={() => {}}
+              />
+              <p>
+                {reviewingRound.targetFace?.label} · {reviewingRound.distance} · {reviewedStats.total}
+                points
+              </p>
+              <div
+                class="review-arrow-scores"
+                aria-label="Reviewed arrow scores"
               >
-            </div>
-          </section>
-
+                {#each reviewedStats.arrows as arrow, i}<span
+                    >{i + 1}: <strong>{arrow?.score ?? '—'}</strong></span
+                  >{/each}
+              </div>
+              {#if !reviewed.arrows.some((a) => a?.position)}<p class="muted">
+                  {reviewedStats.count
+                    ? 'Scores were entered without positions. No arrow locations to display.'
+                    : 'No arrows recorded for this end yet.'}
+                </p>{/if}
+              <button class="secondary" onclick={() => editEnd(reviewEnd)}
+                >Edit this {unitLabel.toLowerCase()}</button
+              >
+            </section>
+          {:else}
+            <section
+              class="panel scorecard-panel"
+              aria-labelledby="scorecard-heading"
+            >
+              <div class="panel-heading">
+                <div>
+                  <span class="eyebrow">THE WHOLE PICTURE</span>
+                  <h2 id="scorecard-heading">Scorecard</h2>
+                </div>
+                <span class="muted scorecard-tip"
+                  >Select a {unitLabel.toLowerCase()} to edit <Icon
+                    name="chevron"
+                    size={15}
+                  /></span
+                >
+              </div>
+              <div class="table-scroll">
+                <table
+                  style={`min-width:${Math.max(480, round.arrowsPerEnd * 42 + 160)}px`}
+                >
+                  <caption class="sr-only"
+                    >{round.name} scorecard with {round.ends}
+                    {unitLabel.toLowerCase()}s, arrow scores, totals, tie counts
+                    and running totals</caption
+                  ><thead
+                    ><tr
+                      ><th scope="col">{unitLabel.toUpperCase()}</th
+                      >{#each Array.from({ length: round.arrowsPerEnd }, (_, i) => i + 1) as a}<th
+                          scope="col">{a}</th
+                        >{/each}<th scope="col">TOTAL</th>{#if isUSAA}<th
+                          scope="col">10s</th
+                        >{/if}<th scope="col">{usaaIndoor ? '9s' : 'X'}</th><th
+                        scope="col">RUNNING</th
+                      ></tr
+                    ></thead
+                  ><tbody
+                    >{#each session.ends as end, i}{@const es = endStats(
+                        end,
+                        round
+                      )}<tr
+                        class:current-row={page === 'practice' &&
+                          endIndex === i}
+                        class:game-start={i > 0 &&
+                          i %
+                            (round.family === 'field'
+                              ? 14
+                              : usaaIndoor
+                                ? 10
+                                : isUSAA
+                                  ? 6
+                                  : 4) ===
+                            0}
+                        ><th scope="row"
+                          ><button
+                            aria-label={`Edit ${unitLabel.toLowerCase()} ${i + 1}`}
+                            onclick={() => editEnd(i)}
+                            >{String(i + 1).padStart(
+                              2,
+                              '0'
+                            )}{#if end.committed}<span class="table-check"
+                                ><Icon name="check" size={12} /></span
+                              >{/if}</button
+                          >{#if round.stations}<small class="station-row"
+                              >{endRound(session, i).distance}<br />{endRound(
+                                session,
+                                i
+                              ).targetDiameterCm} cm</small
+                            >{/if}</th
+                        >{#each es.arrows as a}<td
+                            ><span
+                              class:x-chip={a?.score === 'X'}
+                              class:empty-cell={!a}>{a?.score ?? '–'}</span
+                            ></td
+                          >{/each}<td class="cell-total"
+                          >{es.count ? es.total : '–'}</td
+                        >{#if isUSAA}<td>{es.count ? es.tens : '–'}</td>{/if}<td
+                          >{es.count
+                            ? usaaIndoor
+                              ? es.nines
+                              : es.xs
+                            : '–'}</td
+                        ><td class="running-total"
+                          >{es.count
+                            ? session.ends
+                                .slice(0, i + 1)
+                                .reduce(
+                                  (sum, e) => sum + endStats(e, round).total,
+                                  0
+                                )
+                            : '–'}</td
+                        ></tr
+                      >{/each}</tbody
+                  ><tfoot
+                    ><tr
+                      ><th scope="row" colspan={round.arrowsPerEnd + 1}
+                        >{stats.complete ? 'FINAL SCORE' : 'ROUND TOTAL'}</th
+                      ><td>{stats.total}</td>{#if isUSAA}<td>{stats.tens}</td
+                        >{/if}<td>{usaaIndoor ? stats.nines : stats.xs}</td><td
+                        >{stats.total}<small> / {stats.max}</small></td
+                      ></tr
+                    ></tfoot
+                  >
+                </table>
+              </div>
+              <div class="scorecard-footer">
+                <span
+                  ><Icon name="info" size={15} />
+                  {round.ends}
+                  {unitLabel.toLowerCase()}s · {round.arrowsPerEnd} arrows each{round.scores.includes(
+                    'X'
+                  )
+                    ? ` · X = ${round.points('X')} points`
+                    : ''}</span
+                ><button onclick={exportData}
+                  ><Icon name="download" size={16} /> Export JSON</button
+                >
+              </div>
+            </section>
+          {/if}
           <section class="panel notes-panel">
             <div class="notes-heading">
               <Icon name="note" size={22} />

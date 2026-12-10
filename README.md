@@ -6,6 +6,8 @@ A mobile-first, local-first archery practice PWA built with Svelte 5, Vite, Type
 
 ## Run
 
+Session setup shows Journey, round, and face controls. **Start scoring** switches to a compact session summary; **Session settings** reopens those controls. On mobile, score entry is a full-screen popout with a bottom-left reopen/minimize button, safe-area spacing, keyboard Escape support, and focus containment. KPIs remain in the session view. Scorecard/Target face review buttons show one review at a time; the target review end selector does not change the scoring end until **Edit this end** is chosen. Button-only scores never invent plotted positions.
+
 Home is the launch dashboard: quick-start the most recently practiced active Journey (falling back to the latest updated one), resume/review the latest scored session, and see all-time volume plus 30-day activity. Performance summaries combine independent and Journey sessions within each round/face/custom configuration; completed rounds supply personal best, averages, recent change, variation, and the latest 12-score trend. Empty sessions are excluded. The Home navigation item and brand link return here without resetting the open session.
 
 Journey coaching tools include repeatable score milestones and self-reported process milestones. Repetitions count across the journey (not consecutive sessions); process check-ins count once per session with at least one scored arrow. In Practice, open **Session details & process check-in** to record practice/competition, equipment, conditions, focus, and a process check-in. These fields are optional, persist offline, and round-trip through JSON backups.
