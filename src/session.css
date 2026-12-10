@@ -25,6 +25,45 @@
 .begin-scoring {
   margin-bottom: 20px;
 }
+.course-layout {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.course-layout legend,
+.course-layout summary {
+  font-weight: 600;
+}
+.course-layout summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.course-layout p,
+.course-targets label {
+  font-size: 13px;
+}
+.course-targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+}
+.course-targets label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.course-targets select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--surface, #fff);
+}
 .review-tabs {
   display: flex;
   gap: 8px;
@@ -178,7 +217,7 @@
   .floating-entry .panel-heading .eyebrow,
   .floating-entry .pill,
   .floating-entry .entry-hint,
-  .floating-entry .station-details:not(:has(select)),
+  .floating-entry .station-details:not(.field-station),
   .floating-entry .placement-guide > h3,
   .floating-entry .placement-guide > p,
   .floating-entry .placement-icon {
@@ -263,7 +302,7 @@
     background: transparent;
   }
   .floating-entry .mobile-target .target-surface {
-    margin-block: 4px 6px;
+    margin-block: 6px 8px;
   }
   .floating-entry .mobile-target {
     max-width: none;

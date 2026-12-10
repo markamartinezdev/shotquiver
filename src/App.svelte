@@ -77,6 +77,7 @@
   let selected = $state<number | null>(null)
   let mode = $state<'buttons' | 'target'>('buttons')
   let sessionSetup = $state(true)
+  let courseUnitOpen = $state([true, false])
   let entryExpanded = $state(true)
   let reviewView = $state<'scorecard' | 'target'>('scorecard')
   let reviewEnd = $state(0)
@@ -250,6 +251,7 @@
   }
   function openSession(s: Session) {
     session = s
+    courseUnitOpen = [true, false]
     sessionSetup = sessionStats(s).count === 0
     entryExpanded = !sessionStats(s).complete
     reviewView = 'scorecard'
@@ -396,16 +398,20 @@
     if (chosen)
       startRound(chosen, stats?.count ? undefined : session?.equipmentSetup)
   }
-  function setStation(index: number) {
-    if (!session?.fieldOrder || currentStats?.count) return
-    const other = session.fieldOrder.indexOf(index)
-    if (other < 0 || session.ends[other].arrows.some((a) => a !== null)) return
-    const next = structuredClone(session)
-    ;[next.fieldOrder![endIndex], next.fieldOrder![other]] = [
-      next.fieldOrder![other],
-      next.fieldOrder![endIndex],
+  function setStation(target: number, layout: number) {
+    if (!sessionSetup || !session || !round.stations || stats?.count) return
+    const order = [
+      ...(session.fieldOrder ?? round.stations.map((_, index) => index)),
     ]
-    change(next)
+    const other = order.indexOf(layout)
+    if (
+      other < 0 ||
+      other === target ||
+      Math.floor(other / 14) !== Math.floor(target / 14)
+    )
+      return
+    ;[order[target], order[other]] = [order[other], order[target]]
+    change({ ...session, fieldOrder: order })
   }
   function score(value: Score) {
     if (!session || nextSlot < 0) return
@@ -1009,6 +1015,58 @@
                   : 'Choose your face before scoring.'}
               </p>
             </div>
+            {#if round.stations}
+              <fieldset class="course-layout">
+                <legend>Course layout</legend>
+                {#if stats.count}
+                  <p>The layout is locked once you score an arrow.</p>
+                {:else}
+                  <p>
+                    Put the targets in the order you’ll shoot them. Choosing a
+                    layout swaps its position with the other target in the same
+                    unit.
+                  </p>
+                {/if}
+                {#each Array.from({ length: round.ends / 14 }, (_, unit) => unit) as unit}
+                  <details bind:open={courseUnitOpen[unit]}>
+                    <summary
+                      >{round.ends > 14
+                        ? `Unit ${unit + 1} · Targets ${unit * 14 + 1}–${(unit + 1) * 14}`
+                        : 'Targets 1–14'}</summary
+                    >
+                    <div class="course-targets">
+                      {#each round.stations.slice(unit * 14, (unit + 1) * 14) as _, slot}
+                        {@const target = unit * 14 + slot}
+                        <label
+                          >Target {target + 1}
+                          <select
+                            value={session.fieldOrder?.[target] ?? target}
+                            disabled={stats.count > 0}
+                            onchange={(event) =>
+                              setStation(
+                                target,
+                                Number(event.currentTarget.value)
+                              )}
+                          >
+                            {#each round.stations.slice(unit * 14, (unit + 1) * 14) as layout, index}
+                              <option value={unit * 14 + index}
+                                >{layout.distance} · {layout.targetDiameterCm} cm{layout.instruction.startsWith(
+                                  'Fan'
+                                )
+                                  ? ' · Fan'
+                                  : layout.instruction.startsWith('Walk-up')
+                                    ? ' · Walk-up'
+                                    : ''}</option
+                              >
+                            {/each}
+                          </select>
+                        </label>
+                      {/each}
+                    </div>
+                  </details>
+                {/each}
+              </fieldset>
+            {/if}
             <button
               class="primary begin-scoring"
               onclick={() => {
@@ -1134,40 +1192,16 @@
                   ><Icon name="chevron" size={16} /> Minimize</button
                 >
                 <div class="entry-scroll">
-                  <div class="station-details">
-                    {#if station && session.fieldOrder}
-                      <label
-                        >Course layout for target {endIndex + 1}
-                        <select
-                          aria-label="Field target layout"
-                          value={stationIndex}
-                          disabled={currentStats.count > 0}
-                          onchange={(e) =>
-                            setStation(Number(e.currentTarget.value))}
-                        >
-                          {#each round.stations ?? [] as st, index}
-                            {#if Math.floor(index / 14) === Math.floor(endIndex / 14)}<option
-                                value={index}
-                                disabled={index !== stationIndex &&
-                                  session.ends[
-                                    session.fieldOrder.indexOf(index)
-                                  ].arrows.some((a) => a !== null)}
-                                >{st.distance} · {st.targetDiameterCm} cm{st.instruction.startsWith(
-                                  'Fan'
-                                )
-                                  ? ' · Fan'
-                                  : ''}</option
-                              >{/if}
-                          {/each}
-                        </select>
-                      </label>
+                  <div class="station-details" class:field-station={!!station}>
+                    {#if station}
                       <p>
-                        {station.instruction} Adult distances. Choose layouts to match
-                        your course before scoring; used layouts are locked.
+                        <strong
+                          >{station.distance} · {station.targetDiameterCm} cm face</strong
+                        ><br />{station.instruction}
                       </p>
-                    {:else}<p>
-                        {round.distance} · {round.targetDiameterCm} cm face
-                      </p>{/if}
+                    {:else}
+                      <p>{round.distance} · {round.targetDiameterCm} cm face</p>
+                    {/if}
                   </div>
                   <div class="mode-toggle" aria-label="Scoring mode">
                     <button
