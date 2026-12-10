@@ -1649,7 +1649,7 @@ textarea::placeholder {
     flex-direction: row;
     gap: 7px;
     margin-inline: calc(-1 * var(--sidebar-inset));
-    padding-inline: calc(var(--sidebar-inset) - 4px);
+    padding-inline-end: calc(var(--sidebar-inset) - 4px);
   }
   nav button {
     flex: 1;
