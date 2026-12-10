@@ -7,6 +7,7 @@ import {
   validateCustom,
 } from './rounds'
 import { createSession, endStats, sessionStats } from './scoring'
+import { validateEquipment } from './equipment'
 import type {
   Journey,
   JourneyMilestone,
@@ -134,6 +135,9 @@ export function validateJourney(value: unknown): Journey {
     goalScore: j.goalScore,
     milestones,
     equipment: j.equipment.trim(),
+    ...(j.equipmentSetup !== undefined
+      ? { equipmentSetup: validateEquipment(j.equipmentSetup) }
+      : {}),
     focus: j.focus.trim(),
     archived: j.archived,
     createdAt: j.createdAt,
@@ -154,7 +158,18 @@ export function matchesJourney(session: Session, journey: Journey): boolean {
 export function journeySession(journey: Journey): Session {
   if (journey.archived)
     throw new Error('Restore this journey before starting practice.')
-  return { ...createSession(journeyRound(journey)), journeyId: journey.id }
+  const session = createSession(journeyRound(journey))
+  return {
+    ...session,
+    journeyId: journey.id,
+    ...(journey.equipmentSetup
+      ? {
+          equipmentSetup: structuredClone(journey.equipmentSetup),
+          shaftDiameterMm:
+            journey.equipmentSetup.arrowDiameterMm ?? session.shaftDiameterMm,
+        }
+      : {}),
+  }
 }
 
 export function linkSessionsToJourney(

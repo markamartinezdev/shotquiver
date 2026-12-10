@@ -12,6 +12,7 @@ export interface End {
   committed: boolean
 }
 export interface Session {
+  equipmentSetup?: EquipmentSetup
   context?: SessionContext
   journeyId?: string
   targetFace?: TargetFaceId
@@ -26,6 +27,7 @@ export interface Session {
   ends: End[]
 }
 export interface Journey {
+  equipmentSetup?: EquipmentSetup
   milestones?: JourneyMilestone[]
   id: string
   name: string
@@ -39,6 +41,27 @@ export interface Journey {
   archived: boolean
   createdAt: string
   updatedAt: string
+}
+export const bowTypes = [
+  'Barebow',
+  'Olympic recurve',
+  'Compound',
+  'Compound barebow',
+  'Traditional bow',
+  'Longbow',
+  'Other',
+] as const
+export interface EquipmentSetup {
+  id: string
+  name: string
+  bowType: (typeof bowTypes)[number]
+  limbWeightLb: string
+  arrowDiameterMm: number | null
+  arrowLengthIn: string
+  arrowSpine: string
+  bowLengthIn: string
+  arrowMaterial: string
+  notes: string
 }
 export interface JourneyMilestone {
   kind?: 'score' | 'process'

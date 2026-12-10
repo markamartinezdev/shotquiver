@@ -10,6 +10,7 @@
   import USAARules from './lib/components/USAARules.svelte'
   import Journeys from './lib/components/Journeys.svelte'
   import Dashboard from './lib/components/Dashboard.svelte'
+  import EquipmentPicker from './lib/components/EquipmentPicker.svelte'
   import {
     assertJourneyLinks,
     journeyRound,
@@ -38,6 +39,7 @@
     deleteSession,
     loadSessions,
     loadJourneys,
+    loadEquipment,
     saveJournal,
   } from './lib/data/storage'
   import { makeBackup, parseArchive } from './lib/data/backup'
@@ -49,6 +51,7 @@
     Session,
     RoundDefinition,
     Journey,
+    EquipmentSetup,
   } from './lib/domain/types'
 
   type Page = 'home' | 'practice' | 'history' | 'journeys'
@@ -59,6 +62,7 @@
   let page = $state<Page>('home')
   let sessions = $state.raw<Session[]>([])
   let journeys = $state.raw<Journey[]>([])
+  let equipmentSetups = $state.raw<EquipmentSetup[]>([])
   let journeyId = $state('')
   let showJourneyControls = $state(false)
   let session = $state.raw<Session | null>(null)
@@ -206,9 +210,12 @@
   function persist() {
     const snapshot = sessions
     const journeySnapshot = journeys
+    const equipmentSnapshot = equipmentSetups
     pending++
     queue = queue
-      .then(() => saveJournal(snapshot, journeySnapshot))
+      .then(() =>
+        saveJournal(snapshot, journeySnapshot, false, equipmentSnapshot)
+      )
       .then(() => {
         storageError = false
       })
@@ -241,9 +248,10 @@
     loading = true
     loadError = false
     try {
-      ;[sessions, journeys] = await Promise.all([
+      ;[sessions, journeys, equipmentSetups] = await Promise.all([
         loadSessions(),
         loadJourneys(),
+        loadEquipment(),
       ])
       if (sessions.length) openSession(sessions[0])
       else {
@@ -259,8 +267,12 @@
       loading = false
     }
   }
-  function startRound(definition: RoundDefinition) {
+  function startRound(definition: RoundDefinition, setup?: EquipmentSetup) {
     const s = createSession(definition)
+    if (setup) {
+      s.equipmentSetup = { ...setup }
+      s.shaftDiameterMm = setup.arrowDiameterMm ?? s.shaftDiameterMm
+    }
     openSession(s)
     sessions = [s, ...sessions]
     persist()
@@ -268,6 +280,29 @@
   }
   function newSession() {
     startRound(round)
+  }
+  function saveEquipment(setup: EquipmentSetup) {
+    const exists = equipmentSetups.some((item) => item.id === setup.id)
+    if (!exists && equipmentSetups.length >= 200)
+      throw new Error('The equipment library holds up to 200 setups.')
+    equipmentSetups = [
+      setup,
+      ...equipmentSetups.filter((item) => item.id !== setup.id),
+    ].sort((a, b) => a.name.localeCompare(b.name))
+    persist()
+  }
+  function selectEquipment(setup?: EquipmentSetup) {
+    if (!session) return
+    change(
+      {
+        ...session,
+        equipmentSetup: setup ? { ...setup } : undefined,
+        shaftDiameterMm: stats?.count
+          ? session.shaftDiameterMm
+          : (setup?.arrowDiameterMm ?? 6),
+      },
+      false
+    )
   }
   function saveJourney(value: Journey) {
     const j = validateJourney(value)
@@ -303,6 +338,11 @@
     const next = { ...session }
     if (id) next.journeyId = id
     else delete next.journeyId
+    if (!stats?.count && !next.equipmentSetup && j?.equipmentSetup) {
+      next.equipmentSetup = { ...j.equipmentSetup }
+      next.shaftDiameterMm =
+        next.equipmentSetup.arrowDiameterMm ?? next.shaftDiameterMm
+    }
     change(next, false)
     if (!id) showJourneyControls = false
     notify(
@@ -325,7 +365,8 @@
     }
     const chosen =
       rounds[value] ?? savedCustomRounds.find((r) => r.id === value)
-    if (chosen) startRound(chosen)
+    if (chosen)
+      startRound(chosen, stats?.count ? undefined : session?.equipmentSetup)
   }
   function setStation(index: number) {
     if (!session?.fieldOrder || currentStats?.count) return
@@ -372,6 +413,7 @@
         notes: session.notes,
         journeyId: session.journeyId,
         context: session.context,
+        equipmentSetup: session.equipmentSetup,
       },
       false
     )
@@ -445,9 +487,18 @@
   }
   function exportData() {
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(makeBackup(sessions, journeys), null, 2)], {
-        type: 'application/json',
-      })
+      new Blob(
+        [
+          JSON.stringify(
+            makeBackup(sessions, journeys, equipmentSetups),
+            null,
+            2
+          ),
+        ],
+        {
+          type: 'application/json',
+        }
+      )
     )
     const link = document.createElement('a')
     link.href = url
@@ -480,14 +531,22 @@
         [...sessions, ...fresh],
         [...journeys, ...freshJourneys]
       )
-      await saveJournal(fresh, freshJourneys, true)
-      ;[sessions, journeys] = await Promise.all([
+      const freshEquipment = imported.equipment.filter(
+        (setup) => !equipmentSetups.some((local) => local.id === setup.id)
+      )
+      if (equipmentSetups.length + freshEquipment.length > 200)
+        throw new Error(
+          'This backup would exceed the equipment library limit of 200 setups.'
+        )
+      await saveJournal(fresh, freshJourneys, true, freshEquipment)
+      ;[sessions, journeys, equipmentSetups] = await Promise.all([
         loadSessions(),
         loadJourneys(),
+        loadEquipment(),
       ])
       if (!session && sessions.length) openSession(sessions[0])
       notify(
-        `Imported ${fresh.length} sessions and ${freshJourneys.length} journeys. Existing local entries were kept.`
+        `Imported ${fresh.length} sessions, ${freshJourneys.length} journeys, and ${freshEquipment.length} equipment setups. Existing local entries were kept.`
       )
     } catch (error) {
       notify(
@@ -783,6 +842,8 @@
           />
         {:else if page === 'journeys'}
           <Journeys
+            {equipmentSetups}
+            onsaveequipment={saveEquipment}
             {journeys}
             {sessions}
             currentRound={round}
@@ -896,6 +957,12 @@
                   : 'Choose your face before scoring.'}
               </p>
             </div>
+            <EquipmentPicker
+              setups={equipmentSetups}
+              value={session.equipmentSetup}
+              onselect={selectEquipment}
+              onsave={saveEquipment}
+            />
             <button
               class="primary begin-scoring"
               onclick={() => {
@@ -908,7 +975,10 @@
               <div>
                 <strong>{round.name}</strong><span
                   >{round.targetFace?.label ?? 'Single spot'} · {round.distance}</span
-                >{#if activeJourney}<span>Journey: {activeJourney.name}</span
+                >{#if session.equipmentSetup}<span
+                    >Equipment: {session.equipmentSetup.name}</span
+                  >{/if}{#if activeJourney}<span
+                    >Journey: {activeJourney.name}</span
                   >{/if}
               </div>
               <button class="secondary" onclick={() => (sessionSetup = true)}
@@ -1643,6 +1713,10 @@
 </dialog>
 
 {#if customOpen}<CustomBuilder
-    oncreate={startRound}
+    oncreate={(definition) =>
+      startRound(
+        definition,
+        stats?.count ? undefined : session?.equipmentSetup
+      )}
     onclose={() => (customOpen = false)}
   />{/if}

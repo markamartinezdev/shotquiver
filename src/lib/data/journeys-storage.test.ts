@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { createJourney, journeySession } from '../domain/journeys'
 import { indoor300 } from '../domain/rounds'
 import { createSession } from '../domain/scoring'
-import { loadJourneys, loadSessions, saveJournal } from './storage'
+import {
+  loadEquipment,
+  loadJourneys,
+  loadSessions,
+  saveJournal,
+} from './storage'
+import { makeBackup, parseArchive } from './backup'
+import { validateEquipment } from '../domain/equipment'
 
 describe('Journey storage and migration', () => {
   it('preserves a version-1 journal while upgrading and saves journey links atomically', async () => {
@@ -56,5 +63,42 @@ describe('Journey storage and migration', () => {
     expect((await loadSessions()).some((entry) => entry.id === s.id)).toBe(
       false
     )
+  })
+  it('inherits a setup, keeps historical snapshots, and restores equipment from JSON', async () => {
+    const setup = validateEquipment({
+      id: 'indoor-kit',
+      name: 'Indoor kit',
+      bowType: 'Barebow',
+      limbWeightLb: '32',
+      arrowDiameterMm: 5.2,
+      arrowLengthIn: '28.5',
+      arrowSpine: '600',
+      bowLengthIn: '68',
+      arrowMaterial: 'Carbon',
+      notes: '',
+    })
+    const journey = {
+      ...createJourney(indoor300),
+      name: 'Indoor league',
+      equipmentSetup: setup,
+    }
+    const session = journeySession(journey)
+    expect(session.shaftDiameterMm).toBe(5.2)
+    expect(session.equipmentSetup).toEqual(setup)
+    expect(session.equipmentSetup).not.toBe(setup)
+    const backup = parseArchive(
+      JSON.stringify(makeBackup([session], [journey], [setup]))
+    )
+    await saveJournal(backup.sessions, backup.journeys, true, backup.equipment)
+    await saveJournal([], [], false, [
+      { ...setup, name: 'Renamed kit', arrowDiameterMm: 6 },
+    ])
+    expect(await loadEquipment()).toMatchObject([{ name: 'Renamed kit' }])
+    expect(
+      (await loadSessions()).find((s) => s.id === session.id)?.equipmentSetup
+    ).toEqual(setup)
+    expect(
+      (await loadJourneys()).find((j) => j.id === journey.id)?.equipmentSetup
+    ).toEqual(setup)
   })
 })

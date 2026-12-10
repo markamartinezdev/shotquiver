@@ -51,7 +51,7 @@ export function sessionCsv(journey: Journey, sessions: Session[]) {
       t.xs,
       t.tens,
       t.nines,
-      s.context?.equipment,
+      s.equipmentSetup?.name ?? s.context?.equipment,
       s.context?.conditions,
       s.context?.focus,
       journey.milestones?.find((m) => m.id === s.context?.processMilestoneId)
@@ -79,7 +79,7 @@ export function coachReport(journey: Journey, sessions: Session[]) {
     .join(' ')
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ShotQuiver coach report</title><style>body{font:16px system-ui;color:#193b3b;max-width:1000px;margin:32px auto;padding:16px}h1,h2{break-after:avoid}table{border-collapse:collapse;width:100%;margin:16px 0}td,th{border:1px solid #aaa;padding:8px;text-align:left;overflow-wrap:anywhere}p{white-space:pre-wrap}svg{max-width:600px;width:100%}article{break-inside:avoid}small{color:#465555}@media print{body{margin:0;font-size:11pt}}</style><h1>ShotQuiver · Coach report</h1><h2>${escape(journey.name)}</h2><p>${escape(r.name)} · ${escape(r.targetFace?.label)} · ${escape(r.distance)}
 Competition date: ${escape(journey.competitionDate || 'Not set')}
-Equipment baseline: ${escape(journey.equipment || 'Not recorded')}
+Equipment baseline: ${escape(journey.equipmentSetup?.name || journey.equipment || 'Not recorded')}
 Journey focus: ${escape(journey.focus || 'Not recorded')}</p><small>Generated ${escape(new Date().toISOString())}. Use your browser’s Print command to print or save as PDF. All data is local and self-recorded.</small>
 <h2>Performance</h2><table>${rows([
     ['Completed rounds', s.completed.length],
@@ -113,7 +113,7 @@ Journey focus: ${escape(journey.focus || 'Not recorded')}</p><small>Generated ${
         session: e,
         stats: t,
       }) => `<article><h3>${escape(e.createdAt.slice(0, 10))} · ${escape(e.context?.type ?? 'Type not recorded')} · ${t.total}/${s.max} (${t.complete ? 'Complete' : 'Unfinished'})</h3><p>Arrows: ${t.count} · Average: ${numeric(t.count ? t.total / t.count : null)} · X: ${t.xs} · 10: ${t.tens} · 9: ${t.nines}
-Equipment: ${escape(e.context?.equipment || 'Not recorded')}
+Equipment: ${escape(e.equipmentSetup?.name || e.context?.equipment || 'Not recorded')}
 Conditions: ${escape(e.context?.conditions || 'Not recorded')}
 Focus: ${escape(e.context?.focus || 'Not recorded')}
 Process check-in: ${escape(journey.milestones?.find((m) => m.id === e.context?.processMilestoneId)?.name ?? 'None')} · ${e.context?.processCompleted ? 'Met (self-reported)' : 'Not marked met'}

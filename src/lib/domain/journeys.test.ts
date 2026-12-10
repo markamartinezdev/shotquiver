@@ -322,6 +322,7 @@ describe('Training journeys', () => {
     expect(parseArchive(JSON.stringify(makeBackup([s], [j])))).toEqual({
       sessions: [s],
       journeys: [j],
+      equipment: [],
     })
     const old = createSession()
     expect(
@@ -332,7 +333,7 @@ describe('Training journeys', () => {
           sessions: [old],
         })
       )
-    ).toEqual({ sessions: [old], journeys: [] })
+    ).toEqual({ sessions: [old], journeys: [], equipment: [] })
     expect(parseBackup(JSON.stringify(makeBackup([old])))).toEqual([old])
   })
   it('rejects dangling links, duplicate journeys, and conflicting formats before import', () => {

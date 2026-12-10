@@ -1,5 +1,6 @@
 import { sessionRound, endRound, validateCustom } from '../domain/rounds'
-import type { Journey, Session } from '../domain/types'
+import type { EquipmentSetup, Journey, Session } from '../domain/types'
+import { validateEquipment } from '../domain/equipment'
 import { assertJourneyLinks, validateJourney } from '../domain/journeys'
 import { validateContext } from '../domain/context'
 
@@ -10,10 +11,12 @@ export interface Backup {
   exportedAt: string
   sessions: Session[]
   journeys: Journey[]
+  equipment?: EquipmentSetup[]
 }
 export function makeBackup(
   sessions: Session[],
-  journeys: Journey[] = []
+  journeys: Journey[] = [],
+  equipment: EquipmentSetup[] = []
 ): Backup {
   return {
     format: 'trueflight-backup',
@@ -21,6 +24,7 @@ export function makeBackup(
     exportedAt: new Date().toISOString(),
     sessions,
     journeys,
+    ...(equipment.length ? { equipment } : {}),
   }
 }
 
@@ -31,6 +35,7 @@ export function parseBackup(text: string): Session[] {
 export function parseArchive(text: string): {
   sessions: Session[]
   journeys: Journey[]
+  equipment: EquipmentSetup[]
 } {
   if (text.length > 5_000_000)
     throw new Error('Backup is too large. Maximum size is 5 MB.')
@@ -49,6 +54,16 @@ export function parseArchive(text: string): {
     throw new Error('Invalid journeys in backup (maximum 200).')
   const journeys: Journey[] =
     data.version === 2 ? data.journeys.map(validateJourney) : []
+  if (
+    data.equipment !== undefined &&
+    (!Array.isArray(data.equipment) || data.equipment.length > 200)
+  )
+    throw new Error('Invalid equipment in backup (maximum 200 setups).')
+  const equipment: EquipmentSetup[] = (data.equipment ?? []).map(
+    validateEquipment
+  )
+  if (new Set(equipment.map((setup) => setup.id)).size !== equipment.length)
+    throw new Error('Duplicate equipment setup in backup.')
   if (new Set(journeys.map((j) => j.id)).size !== journeys.length)
     throw new Error('Duplicate journey in backup.')
   const ids = new Set<string>()
@@ -132,6 +147,9 @@ export function parseArchive(text: string): {
   // Only retain known fields; imported objects never become application configuration.
   const sessions: Session[] = data.sessions.map((s: Session) => ({
     id: s.id,
+    ...(s.equipmentSetup !== undefined
+      ? { equipmentSetup: validateEquipment(s.equipmentSetup) }
+      : {}),
     ...(s.context !== undefined ? { context: validateContext(s.context) } : {}),
     roundId: s.roundId,
     ...(s.journeyId !== undefined ? { journeyId: s.journeyId } : {}),
@@ -159,5 +177,5 @@ export function parseArchive(text: string): {
     })),
   }))
   assertJourneyLinks(sessions, journeys)
-  return { sessions, journeys }
+  return { sessions, journeys, equipment }
 }

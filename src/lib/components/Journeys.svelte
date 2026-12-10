@@ -8,12 +8,20 @@
   } from '../domain/journeys'
   import { targetFaceOptions } from '../domain/rounds'
   import { sessionStats } from '../domain/scoring'
-  import type { Journey, RoundDefinition, Session } from '../domain/types'
+  import type {
+    EquipmentSetup,
+    Journey,
+    RoundDefinition,
+    Session,
+  } from '../domain/types'
+  import EquipmentPicker from './EquipmentPicker.svelte'
   import Icon from './Icon.svelte'
   import { coachReport, sessionCsv, downloadReport } from '../domain/reports'
 
   let {
     journeys,
+    equipmentSetups,
+    onsaveequipment,
     sessions,
     currentRound,
     availableRounds,
@@ -27,6 +35,8 @@
     importBusy,
   }: {
     journeys: Journey[]
+    equipmentSetups: EquipmentSetup[]
+    onsaveequipment: (setup: EquipmentSetup) => void
     sessions: Session[]
     currentRound: RoundDefinition
     availableRounds: RoundDefinition[]
@@ -250,6 +260,14 @@
             bind:value={draft.focus}></textarea></label
         >
       </div>
+      <EquipmentPicker
+        setups={equipmentSetups}
+        value={draft.equipmentSetup}
+        onselect={(setup) => {
+          if (draft) draft.equipmentSetup = setup
+        }}
+        onsave={onsaveequipment}
+      />
       <fieldset class="milestone-editor">
         <legend>Milestones (optional)</legend>
         <p class="journey-help">
@@ -382,6 +400,10 @@
           Competition: <strong>{date(selected.competitionDate)}</strong>
         </p>{/if}
       {#if selected.equipment}<p>{selected.equipment}</p>{/if}
+      {#if selected.equipmentSetup}<p>
+          Equipment setup: {selected.equipmentSetup.name} · {selected
+            .equipmentSetup.bowType}
+        </p>{/if}
       {#if selected.focus}<p class="journey-focus">
           <strong>Your practice focus</strong><br />{selected.focus}
         </p>{/if}
@@ -821,7 +843,9 @@
               >
               <p>
                 <strong>Equipment:</strong>
-                {entry.session.context?.equipment || 'Not recorded'}<br />
+                {entry.session.equipmentSetup?.name ||
+                  entry.session.context?.equipment ||
+                  'Not recorded'}<br />
                 <strong>Conditions:</strong>
                 {entry.session.context?.conditions || 'Not recorded'}<br />
                 <strong>Focus:</strong>
