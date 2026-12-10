@@ -54,7 +54,7 @@
     EquipmentSetup,
   } from './lib/domain/types'
 
-  type Page = 'home' | 'practice' | 'history' | 'journeys'
+  type Page = 'home' | 'practice' | 'history' | 'journeys' | 'equipment'
   type InstallPrompt = Event & {
     prompt: () => Promise<void>
     userChoice: Promise<{ outcome: string }>
@@ -63,6 +63,11 @@
   let sessions = $state.raw<Session[]>([])
   let journeys = $state.raw<Journey[]>([])
   let equipmentSetups = $state.raw<EquipmentSetup[]>([])
+  let managedSetupId = $state('')
+  const managedSetup = $derived(
+    equipmentSetups.find((setup) => setup.id === managedSetupId)
+  )
+  const pendingEquipmentRemovals = new Set<string>()
   let journeyId = $state('')
   let showJourneyControls = $state(false)
   let session = $state.raw<Session | null>(null)
@@ -211,12 +216,21 @@
     const snapshot = sessions
     const journeySnapshot = journeys
     const equipmentSnapshot = equipmentSetups
+    const removedEquipmentIds = [...pendingEquipmentRemovals]
     pending++
     queue = queue
       .then(() =>
-        saveJournal(snapshot, journeySnapshot, false, equipmentSnapshot)
+        saveJournal(
+          snapshot,
+          journeySnapshot,
+          false,
+          equipmentSnapshot,
+          removedEquipmentIds
+        )
       )
       .then(() => {
+        for (const id of removedEquipmentIds)
+          pendingEquipmentRemovals.delete(id)
         storageError = false
       })
       .catch(() => {
@@ -289,6 +303,18 @@
       setup,
       ...equipmentSetups.filter((item) => item.id !== setup.id),
     ].sort((a, b) => a.name.localeCompare(b.name))
+    persist()
+  }
+  function removeEquipment(setup: EquipmentSetup) {
+    if (
+      !window.confirm(
+        `Remove “${setup.name}” from your saved setups? Sessions and Journeys that use it will keep their saved details.`
+      )
+    )
+      return
+    equipmentSetups = equipmentSetups.filter((item) => item.id !== setup.id)
+    managedSetupId = ''
+    pendingEquipmentRemovals.add(setup.id)
     persist()
   }
   function selectEquipment(setup?: EquipmentSetup) {
@@ -453,7 +479,7 @@
     if (session) change({ ...session, notes: value }, false)
   }
   function setShaft(input: HTMLInputElement) {
-    if (!session) return
+    if (!session || session.equipmentSetup?.arrowDiameterMm != null) return
     const value = input.valueAsNumber
     if (!Number.isFinite(value) || value < 0 || value > 15) {
       input.value = String(session.shaftDiameterMm)
@@ -695,7 +721,7 @@
     >
     <span class="nav-caption">YOUR SHOOTING JOURNAL</span>
     <nav aria-label="Main navigation">
-      {#each [{ id: 'home', icon: 'home', name: 'Home' }, { id: 'practice', icon: 'target', name: 'Practice' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
+      {#each [{ id: 'home', icon: 'home', name: 'Home' }, { id: 'practice', icon: 'target', name: 'Practice' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'equipment', icon: 'equipment', name: 'Equipment' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
         <button
           class:active={page === item.id}
           aria-current={page === item.id ? 'page' : undefined}
@@ -736,7 +762,9 @@
               ? 'Practice'
               : page === 'journeys'
                 ? 'Journeys'
-                : 'Session history'}</strong
+                : page === 'equipment'
+                  ? 'Equipment'
+                  : 'Session history'}</strong
         >
       </div>
       <div class="save-status" aria-live="polite">
@@ -804,7 +832,9 @@
                   ? 'A good day to shoot.'
                   : page === 'journeys'
                     ? 'Practice with a purpose.'
-                    : 'The work behind the progress.'}
+                    : page === 'equipment'
+                      ? 'Equipment'
+                      : 'The work behind the progress.'}
             </h1>
             <p>
               {page === 'home'
@@ -813,10 +843,12 @@
                   ? 'Your goals. Your growth. One session at a time.'
                   : page === 'history'
                     ? 'Pick up where you left off, or look back at your practice.'
-                    : `${date(session.createdAt)} · ${time(session.createdAt)}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
+                    : page === 'equipment'
+                      ? 'Manage the setups you use for practice and competition.'
+                      : `${date(session.createdAt)} · ${time(session.createdAt)}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
             </p>
           </div>
-          {#if page !== 'journeys'}<button
+          {#if page !== 'journeys' && page !== 'equipment'}<button
               class="primary new-session"
               onclick={newSession}
               ><Icon name="plus" size={18} /> New session</button
@@ -839,6 +871,14 @@
               page = 'journeys'
             }}
             onhistory={() => (page = 'history')}
+          />
+        {:else if page === 'equipment'}
+          <EquipmentPicker
+            setups={equipmentSetups}
+            value={managedSetup}
+            onselect={(setup) => (managedSetupId = setup?.id ?? '')}
+            onsave={saveEquipment}
+            onremove={removeEquipment}
           />
         {:else if page === 'journeys'}
           <Journeys
@@ -957,12 +997,6 @@
                   : 'Choose your face before scoring.'}
               </p>
             </div>
-            <EquipmentPicker
-              setups={equipmentSetups}
-              value={session.equipmentSetup}
-              onselect={selectEquipment}
-              onsave={saveEquipment}
-            />
             <button
               class="primary begin-scoring"
               onclick={() => {
@@ -1206,17 +1240,21 @@
                         shaftDiameterMm={session.shaftDiameterMm}
                         onplace={place}
                         onselect={(i) => (selected = i)}
-                      /><label class="mobile-shaft"
-                        >Shaft diameter <input
-                          type="number"
-                          min="0"
-                          max="15"
-                          step="0.1"
-                          value={session.shaftDiameterMm}
-                          onchange={(e) => setShaft(e.currentTarget)}
-                          aria-label="Arrow shaft diameter in millimeters"
-                        /> mm</label
-                      >
+                      />{#if session.equipmentSetup?.arrowDiameterMm != null}
+                        <span class="mobile-shaft"
+                          >Shaft diameter: {session.shaftDiameterMm} mm</span
+                        >
+                      {:else}<label class="mobile-shaft"
+                          >Shaft diameter <input
+                            type="number"
+                            min="0"
+                            max="15"
+                            step="0.1"
+                            value={session.shaftDiameterMm}
+                            onchange={(e) => setShaft(e.currentTarget)}
+                            aria-label="Arrow shaft diameter in millimeters"
+                          /> mm</label
+                        >{/if}
                     </div>
                   </div>
                 {/if}
@@ -1461,6 +1499,19 @@
               onchange={(context) =>
                 session && change({ ...session, context }, false)}
             />
+            {#if !sessionSetup}<details>
+                <summary>Session equipment</summary>
+                <EquipmentPicker
+                  setups={equipmentSetups}
+                  value={session.equipmentSetup}
+                  onselect={selectEquipment}
+                  selectionOnly
+                />
+                {#if stats.count}<p class="muted">
+                    This session uses its recorded scoring diameter of {session.shaftDiameterMm}
+                    mm.
+                  </p>{/if}
+              </details>{/if}
             <label for="notes" class="sr-only">Session notes</label><textarea
               id="notes"
               maxlength="10000"

@@ -72,7 +72,8 @@ export async function saveJournal(
   sessions: Session[],
   journeys: Journey[],
   onlyNew = false,
-  equipment: EquipmentSetup[] = []
+  equipment: EquipmentSetup[] = [],
+  removedEquipmentIds: string[] = []
 ): Promise<void> {
   const db = await openDatabase()
   return new Promise((resolve, reject) => {
@@ -96,6 +97,7 @@ export async function saveJournal(
         }
       }
     }
+    for (const id of removedEquipmentIds) tx.objectStore('equipment').delete(id)
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)
     tx.onabort = () => reject(tx.error ?? new Error('Saving was interrupted.'))

@@ -94,6 +94,8 @@ describe('Journey storage and migration', () => {
       { ...setup, name: 'Renamed kit', arrowDiameterMm: 6 },
     ])
     expect(await loadEquipment()).toMatchObject([{ name: 'Renamed kit' }])
+    await saveJournal([], [], false, [], [setup.id])
+    expect(await loadEquipment()).toEqual([])
     expect(
       (await loadSessions()).find((s) => s.id === session.id)?.equipmentSetup
     ).toEqual(setup)

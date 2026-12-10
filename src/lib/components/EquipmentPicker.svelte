@@ -7,11 +7,15 @@
     value,
     onselect,
     onsave,
+    onremove,
+    selectionOnly = false,
   }: {
     setups: EquipmentSetup[]
     value?: EquipmentSetup
     onselect: (setup?: EquipmentSetup) => void
-    onsave: (setup: EquipmentSetup) => void
+    onsave?: (setup: EquipmentSetup) => void
+    onremove?: (setup: EquipmentSetup) => void
+    selectionOnly?: boolean
   } = $props()
   let draft = $state<EquipmentSetup | null>(null)
   let error = $state('')
@@ -47,7 +51,7 @@
         ...draft,
         arrowDiameterMm: draft?.arrowDiameterMm ?? null,
       })
-      onsave(setup)
+      onsave?.(setup)
       onselect(setup)
       draft = null
     } catch (e) {
@@ -57,15 +61,22 @@
 </script>
 
 <fieldset class="equipment-picker">
-  <legend>Equipment setup (optional)</legend>
+  <legend
+    >{onremove
+      ? 'Saved equipment setups'
+      : 'Equipment setup (optional)'}</legend
+  >
   <label
     >Saved setup
     <select
+      disabled={!!draft}
       value={value?.id ?? ''}
       onchange={(e) =>
         onselect(setups.find((setup) => setup.id === e.currentTarget.value))}
     >
-      <option value="">No equipment setup</option>
+      <option value=""
+        >{onremove ? 'Choose a setup to manage' : 'No equipment setup'}</option
+      >
       {#if value && !setups.some((setup) => setup.id === value?.id)}
         <option value={value.id}>{value.name} · Saved with this record</option>
       {/if}
@@ -79,18 +90,24 @@
         ? ` · ${value.arrowDiameterMm} mm shaft`
         : ''}
     </p>{/if}
-  <div class="equipment-actions">
-    <button type="button" class="secondary" onclick={() => edit()}
-      >Add equipment setup</button
-    >
-    {#if value}<button
-        type="button"
-        class="secondary"
-        onclick={() =>
-          edit(setups.find((setup) => setup.id === value?.id) ?? value)}
-        >Edit setup</button
-      >{/if}
-  </div>
+  {#if !selectionOnly && !draft}<div class="equipment-actions">
+      <button type="button" class="secondary" onclick={() => edit()}
+        >Add equipment setup</button
+      >
+      {#if value}<button
+          type="button"
+          class="secondary"
+          onclick={() =>
+            edit(setups.find((setup) => setup.id === value?.id) ?? value)}
+          >Edit setup</button
+        >{/if}
+      {#if value && onremove}<button
+          type="button"
+          class="secondary"
+          onclick={() => value && onremove?.(value)}>Remove setup</button
+        >{/if}
+    </div>
+  {/if}
   {#if draft}
     <div class="equipment-fields">
       <label>Setup name<input maxlength="80" bind:value={draft.name} /></label>
