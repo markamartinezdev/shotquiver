@@ -15,6 +15,8 @@
     onedit: (index: number) => void
   } = $props()
   let hotspots = $state(false)
+  const allEnds = $derived(selectedEnd === -1)
+  const showHotspots = $derived(allEnds && hotspots)
   const groups = $derived(targetReview(session, selectedEnd))
   const plotted = $derived(groups.reduce((sum, g) => sum + g.plotted, 0))
 </script>
@@ -34,15 +36,15 @@
       ></label
     >
   </div>
-  <button
-    class="secondary hotspot-toggle"
-    class:enabled={hotspots}
-    aria-pressed={hotspots}
-    disabled={!plotted}
-    onclick={() => (hotspots = !hotspots)}
-    >Hotspots {hotspots ? 'on' : 'off'}</button
-  >
-  {#if hotspots && plotted}<p class="heatmap-help">
+  {#if allEnds}<button
+      class="secondary hotspot-toggle"
+      class:enabled={hotspots}
+      aria-pressed={hotspots}
+      disabled={!plotted}
+      onclick={() => (hotspots = !hotspots)}
+      >Hotspots {hotspots ? 'on' : 'off'}</button
+    >{/if}
+  {#if showHotspots && plotted}<p class="heatmap-help">
       <span class="heatmap-key"></span> Yellow → red: higher local concentration.
       Colors are relative within each target; this is a smoothed view of recorded
       placements, not a score map.
@@ -66,8 +68,8 @@
         shaftDiameterMm={session.shaftDiameterMm}
         onplace={() => {}}
         onselect={() => {}}
-        hotspots={hotspots && group.plotted > 0}
-        denseMarkers={selectedEnd === -1 || hotspots}
+        hotspots={showHotspots && group.plotted > 0}
+        denseMarkers={allEnds}
       />
       <p>
         {group.round.targetFace?.label} · {group.round.distance} · {group.total} points
