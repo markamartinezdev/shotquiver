@@ -108,7 +108,6 @@
         ...panel.querySelectorAll<HTMLElement>(
           'button:not(:disabled), input, select'
         ),
-        ...document.querySelectorAll<HTMLElement>('.entry-fab'),
       ].filter((el) => el.getClientRects().length)
       const first = controls[0],
         last = controls.at(-1)
@@ -1329,10 +1328,8 @@
               class="entry-fab primary"
               aria-controls="score-entry"
               aria-expanded={entryExpanded}
-              onclick={() => (entryExpanded = !entryExpanded)}
-              ><Icon name="keyboard" size={19} />{entryExpanded
-                ? 'Hide entry'
-                : `Score ${unitLabel.toLowerCase()} ${endIndex + 1}`}</button
+              onclick={() => (entryExpanded = true)}
+              ><Icon name="keyboard" size={19} />{`Score ${unitLabel.toLowerCase()} ${endIndex + 1}`}</button
             >
             <div class="review-tabs" aria-label="End review view">
               <button
