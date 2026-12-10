@@ -232,27 +232,17 @@ main {
   min-width: 0;
 }
 .topbar {
-  height: 73px;
+  height: 44px;
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 0 44px;
   font-size: 11px;
   background: #fcfdf9;
 }
-.breadcrumbs {
-  color: #8e958a;
-  display: flex;
-  gap: 16px;
-  align-items: center;
-}
-.breadcrumbs strong {
-  color: #46543f;
-  font-weight: 500;
-}
-.breadcrumbs > span {
-  color: #c4cabf;
+.mobile-save-status {
+  display: none;
 }
 .save-status {
   display: flex;
@@ -1685,19 +1675,24 @@ textarea::placeholder {
     margin: 0;
   }
   .topbar {
-    height: 43px;
-    padding: 0 20px;
-    border-bottom: 1px solid #e8ecdf;
-    background: #f7f9f2;
+    display: none;
   }
-  .breadcrumbs {
-    font-size: 9px;
-    gap: 10px;
+  .brand-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mobile-save-status {
+    display: block;
+    text-align: right;
   }
   .save-status {
-    font-size: 8px;
+    justify-content: flex-end;
+    font-size: 10px;
   }
   .save-status .status-dot {
+    flex-shrink: 0;
     width: 4px;
     height: 4px;
   }

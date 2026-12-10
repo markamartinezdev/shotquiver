@@ -707,18 +707,34 @@
   ><title>ShotQuiver — Archery Scoring & Practice Tracking</title></svelte:head
 >
 
+{#snippet saveStatus()}
+  <div class="save-status" aria-live="polite">
+    <span class="status-dot" class:error={storageError || loadError}
+    ></span>{loadError
+      ? 'Storage unavailable'
+      : storageError
+        ? 'Not saved'
+        : pending
+          ? 'Saving…'
+          : 'Saved on this device'}
+  </div>
+{/snippet}
+
 <div class="app-shell">
   <aside class="sidebar">
-    <a
-      href="#home"
-      class="brand"
-      onclick={() => (page = 'home')}
-      aria-label="ShotQuiver home"
-      ><span class="brand-mark"><Icon name="bullseye" size={25} /></span><span
-        class="brand-copy"
-        ><strong>ShotQuiver</strong><span>Every arrow counts.</span></span
-      ></a
-    >
+    <div class="brand-row">
+      <a
+        href="#home"
+        class="brand"
+        onclick={() => (page = 'home')}
+        aria-label="ShotQuiver home"
+        ><span class="brand-mark"><Icon name="bullseye" size={25} /></span><span
+          class="brand-copy"
+          ><strong>ShotQuiver</strong><span>Every arrow counts.</span></span
+        ></a
+      >
+      <div class="mobile-save-status">{@render saveStatus()}</div>
+    </div>
     <span class="nav-caption">YOUR SHOOTING JOURNAL</span>
     <nav aria-label="Main navigation">
       {#each [{ id: 'home', icon: 'home', name: 'Home' }, { id: 'practice', icon: 'target', name: 'Practice' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'equipment', icon: 'equipment', name: 'Equipment' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
@@ -753,30 +769,7 @@
 
   <main>
     <header class="topbar">
-      <div class="breadcrumbs">
-        Your journal <span>/</span>
-        <strong
-          >{page === 'home'
-            ? 'Home'
-            : page === 'practice'
-              ? 'Practice'
-              : page === 'journeys'
-                ? 'Journeys'
-                : page === 'equipment'
-                  ? 'Equipment'
-                  : 'Session history'}</strong
-        >
-      </div>
-      <div class="save-status" aria-live="polite">
-        <span class="status-dot" class:error={storageError || loadError}
-        ></span>{loadError
-          ? 'Storage unavailable'
-          : storageError
-            ? 'Not saved'
-            : pending
-              ? 'Saving…'
-              : 'Saved on this device'}
-      </div>
+      {@render saveStatus()}
     </header>
 
     {#if loading}
