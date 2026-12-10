@@ -915,77 +915,78 @@
                 >Session settings</button
               >
             </section>
-          {/if}
-          <section class="stats-grid" aria-label="Round statistics">
-            <div class="stat-card total-stat">
-              <span class="stat-label"
-                >TOTAL SCORE <Icon name="chart" size={17} /></span
-              >
-              <div>
-                <strong>{stats.total}</strong><span class="stat-denominator"
-                  >/ {stats.max}</span
-                >
-              </div>
-              <span class="stat-foot"
-                >{stats.count} of {totalArrows} arrows scored</span
-              >
-            </div>
-            <div class="stat-card">
-              <span class="stat-label"
-                >{isUSAA ? '10 COUNT' : 'X COUNT'}
-                <Icon name="target" size={17} /></span
-              >
-              <div>
-                <strong>{isUSAA ? stats.tens : stats.xs}</strong><span
-                  class="stat-unit">{isUSAA ? '10s' : 'X'}</span
-                >
-              </div>
-              <span class="stat-foot"
-                >{#if isUSAA}{usaaIndoor
-                    ? `${stats.nines} nines · no X scoring`
-                    : `${stats.xs} X · included in 10s`}{:else}{stats.count
-                    ? ((stats.xs / stats.count) * 100).toFixed(0)
-                    : '0'}% of scored arrows{/if}</span
-              >
-            </div>
-            <div class="stat-card">
-              <span class="stat-label"
-                >ARROW AVERAGE <Icon name="chart" size={17} /></span
-              >
-              <div>
-                <strong>{stats.average.toFixed(2)}</strong><span
-                  class="stat-denominator">/ {round.maxArrowScore}</span
-                >
-              </div>
-              <span class="stat-foot">Misses included</span>
-            </div>
-            <div class="stat-card progress-stat">
-              <span class="stat-label"
-                >ROUND PROGRESS <span
-                  >{Math.round((stats.completedEnds / round.ends) * 100)}%</span
-                ></span
-              >
-              <div>
-                <strong>{stats.completedEnds}</strong><span
-                  class="stat-denominator"
-                  >/ {round.ends}
-                  <small>{unitLabel.toLowerCase()}s</small></span
-                >
-              </div>
-              <div class="progress-track">
-                <span
-                  style={`width:${(stats.completedEnds / round.ends) * 100}%`}
-                ></span>
-              </div>
-              <span class="stat-foot"
-                >{stats.complete
-                  ? 'Round complete. Nicely done.'
-                  : `${round.ends - stats.completedEnds} ${unitLabel.toLowerCase()}s to go. Stay in your rhythm.`}</span
-              >
-            </div>
-          </section>
 
-          {#if !sessionSetup}
+            <section class="stats-grid" aria-label="Round statistics">
+              <div class="stat-card total-stat">
+                <span class="stat-label"
+                  >TOTAL SCORE <Icon name="chart" size={17} /></span
+                >
+                <div>
+                  <strong>{stats.total}</strong><span class="stat-denominator"
+                    >/ {stats.max}</span
+                  >
+                </div>
+                <span class="stat-foot"
+                  >{stats.count} of {totalArrows} arrows scored</span
+                >
+              </div>
+              <div class="stat-card">
+                <span class="stat-label"
+                  >{isUSAA ? '10 COUNT' : 'X COUNT'}
+                  <Icon name="target" size={17} /></span
+                >
+                <div>
+                  <strong>{isUSAA ? stats.tens : stats.xs}</strong><span
+                    class="stat-unit">{isUSAA ? '10s' : 'X'}</span
+                  >
+                </div>
+                <span class="stat-foot"
+                  >{#if isUSAA}{usaaIndoor
+                      ? `${stats.nines} nines · no X scoring`
+                      : `${stats.xs} X · included in 10s`}{:else}{stats.count
+                      ? ((stats.xs / stats.count) * 100).toFixed(0)
+                      : '0'}% of scored arrows{/if}</span
+                >
+              </div>
+              <div class="stat-card">
+                <span class="stat-label"
+                  >ARROW AVERAGE <Icon name="chart" size={17} /></span
+                >
+                <div>
+                  <strong>{stats.average.toFixed(2)}</strong><span
+                    class="stat-denominator">/ {round.maxArrowScore}</span
+                  >
+                </div>
+                <span class="stat-foot">Misses included</span>
+              </div>
+              <div class="stat-card progress-stat">
+                <span class="stat-label"
+                  >ROUND PROGRESS <span
+                    >{Math.round(
+                      (stats.completedEnds / round.ends) * 100
+                    )}%</span
+                  ></span
+                >
+                <div>
+                  <strong>{stats.completedEnds}</strong><span
+                    class="stat-denominator"
+                    >/ {round.ends}
+                    <small>{unitLabel.toLowerCase()}s</small></span
+                  >
+                </div>
+                <div class="progress-track">
+                  <span
+                    style={`width:${(stats.completedEnds / round.ends) * 100}%`}
+                  ></span>
+                </div>
+                <span class="stat-foot"
+                  >{stats.complete
+                    ? 'Round complete. Nicely done.'
+                    : `${round.ends - stats.completedEnds} ${unitLabel.toLowerCase()}s to go. Stay in your rhythm.`}</span
+                >
+              </div>
+            </section>
+
             <div class="practice-grid" class:placing={mode === 'target'}>
               <section
                 bind:this={entryPanel}
@@ -1223,9 +1224,6 @@
                 </p>
               </section>
             </div>
-          {/if}
-
-          {#if !sessionSetup}
             <button
               class="entry-fab primary"
               aria-controls="score-entry"
@@ -1235,149 +1233,148 @@
                 ? 'Hide entry'
                 : `Score ${unitLabel.toLowerCase()} ${endIndex + 1}`}</button
             >
-          {/if}
-          <div class="review-tabs" aria-label="End review view">
-            <button
-              class:chosen={reviewView === 'scorecard'}
-              aria-pressed={reviewView === 'scorecard'}
-              onclick={() => (reviewView = 'scorecard')}
-              ><Icon name="grid" size={18} />Scorecard</button
-            >
-            <button
-              class:chosen={reviewView === 'target'}
-              aria-pressed={reviewView === 'target'}
-              onclick={() => {
-                reviewView = 'target'
-                reviewEnd = endIndex
-              }}><Icon name="target" size={18} />Target face</button
-            >
-          </div>
-          {#if reviewView === 'target'}
-            <TargetReview
-              {session}
-              bind:selectedEnd={reviewEnd}
-              {unitLabel}
-              onedit={editEnd}
-            />
-          {:else}
-            <section
-              class="panel scorecard-panel"
-              aria-labelledby="scorecard-heading"
-            >
-              <div class="panel-heading">
-                <div>
-                  <span class="eyebrow">THE WHOLE PICTURE</span>
-                  <h2 id="scorecard-heading">Scorecard</h2>
-                </div>
-                <span class="muted scorecard-tip"
-                  >Select a {unitLabel.toLowerCase()} to edit <Icon
-                    name="chevron"
-                    size={15}
-                  /></span
-                >
-              </div>
-              <div class="table-scroll">
-                <table
-                  style={`min-width:${Math.max(480, round.arrowsPerEnd * 42 + 160)}px`}
-                >
-                  <caption class="sr-only"
-                    >{round.name} scorecard with {round.ends}
-                    {unitLabel.toLowerCase()}s, arrow scores, totals, tie counts
-                    and running totals</caption
-                  ><thead
-                    ><tr
-                      ><th scope="col">{unitLabel.toUpperCase()}</th
-                      >{#each Array.from({ length: round.arrowsPerEnd }, (_, i) => i + 1) as a}<th
-                          scope="col">{a}</th
-                        >{/each}<th scope="col">TOTAL</th>{#if isUSAA}<th
-                          scope="col">10s</th
-                        >{/if}<th scope="col">{usaaIndoor ? '9s' : 'X'}</th><th
-                        scope="col">RUNNING</th
-                      ></tr
-                    ></thead
-                  ><tbody
-                    >{#each session.ends as end, i}{@const es = endStats(
-                        end,
-                        round
-                      )}<tr
-                        class:current-row={page === 'practice' &&
-                          endIndex === i}
-                        class:game-start={i > 0 &&
-                          i %
-                            (round.family === 'field'
-                              ? 14
-                              : usaaIndoor
-                                ? 10
-                                : isUSAA
-                                  ? 6
-                                  : 4) ===
-                            0}
-                        ><th scope="row"
-                          ><button
-                            aria-label={`Edit ${unitLabel.toLowerCase()} ${i + 1}`}
-                            onclick={() => editEnd(i)}
-                            >{String(i + 1).padStart(
-                              2,
-                              '0'
-                            )}{#if end.committed}<span class="table-check"
-                                ><Icon name="check" size={12} /></span
-                              >{/if}</button
-                          >{#if round.stations}<small class="station-row"
-                              >{endRound(session, i).distance}<br />{endRound(
-                                session,
-                                i
-                              ).targetDiameterCm} cm</small
-                            >{/if}</th
-                        >{#each es.arrows as a}<td
-                            ><span
-                              class:x-chip={a?.score === 'X'}
-                              class:empty-cell={!a}>{a?.score ?? '–'}</span
-                            ></td
-                          >{/each}<td class="cell-total"
-                          >{es.count ? es.total : '–'}</td
-                        >{#if isUSAA}<td>{es.count ? es.tens : '–'}</td>{/if}<td
-                          >{es.count
-                            ? usaaIndoor
-                              ? es.nines
-                              : es.xs
-                            : '–'}</td
-                        ><td class="running-total"
-                          >{es.count
-                            ? session.ends
-                                .slice(0, i + 1)
-                                .reduce(
-                                  (sum, e) => sum + endStats(e, round).total,
-                                  0
-                                )
-                            : '–'}</td
-                        ></tr
-                      >{/each}</tbody
-                  ><tfoot
-                    ><tr
-                      ><th scope="row" colspan={round.arrowsPerEnd + 1}
-                        >{stats.complete ? 'FINAL SCORE' : 'ROUND TOTAL'}</th
-                      ><td>{stats.total}</td>{#if isUSAA}<td>{stats.tens}</td
-                        >{/if}<td>{usaaIndoor ? stats.nines : stats.xs}</td><td
-                        >{stats.total}<small> / {stats.max}</small></td
-                      ></tr
-                    ></tfoot
+            <div class="review-tabs" aria-label="End review view">
+              <button
+                class:chosen={reviewView === 'scorecard'}
+                aria-pressed={reviewView === 'scorecard'}
+                onclick={() => (reviewView = 'scorecard')}
+                ><Icon name="grid" size={18} />Scorecard</button
+              >
+              <button
+                class:chosen={reviewView === 'target'}
+                aria-pressed={reviewView === 'target'}
+                onclick={() => {
+                  reviewView = 'target'
+                  reviewEnd = endIndex
+                }}><Icon name="target" size={18} />Target face</button
+              >
+            </div>
+            {#if reviewView === 'target'}
+              <TargetReview
+                {session}
+                bind:selectedEnd={reviewEnd}
+                {unitLabel}
+                onedit={editEnd}
+              />
+            {:else}
+              <section
+                class="panel scorecard-panel"
+                aria-labelledby="scorecard-heading"
+              >
+                <div class="panel-heading">
+                  <div>
+                    <span class="eyebrow">THE WHOLE PICTURE</span>
+                    <h2 id="scorecard-heading">Scorecard</h2>
+                  </div>
+                  <span class="muted scorecard-tip"
+                    >Select a {unitLabel.toLowerCase()} to edit <Icon
+                      name="chevron"
+                      size={15}
+                    /></span
                   >
-                </table>
-              </div>
-              <div class="scorecard-footer">
-                <span
-                  ><Icon name="info" size={15} />
-                  {round.ends}
-                  {unitLabel.toLowerCase()}s · {round.arrowsPerEnd} arrows each{round.scores.includes(
-                    'X'
-                  )
-                    ? ` · X = ${round.points('X')} points`
-                    : ''}</span
-                ><button onclick={exportData}
-                  ><Icon name="download" size={16} /> Export JSON</button
-                >
-              </div>
-            </section>
+                </div>
+                <div class="table-scroll">
+                  <table
+                    style={`min-width:${Math.max(480, round.arrowsPerEnd * 42 + 160)}px`}
+                  >
+                    <caption class="sr-only"
+                      >{round.name} scorecard with {round.ends}
+                      {unitLabel.toLowerCase()}s, arrow scores, totals, tie
+                      counts and running totals</caption
+                    ><thead
+                      ><tr
+                        ><th scope="col">{unitLabel.toUpperCase()}</th
+                        >{#each Array.from({ length: round.arrowsPerEnd }, (_, i) => i + 1) as a}<th
+                            scope="col">{a}</th
+                          >{/each}<th scope="col">TOTAL</th>{#if isUSAA}<th
+                            scope="col">10s</th
+                          >{/if}<th scope="col">{usaaIndoor ? '9s' : 'X'}</th
+                        ><th scope="col">RUNNING</th></tr
+                      ></thead
+                    ><tbody
+                      >{#each session.ends as end, i}{@const es = endStats(
+                          end,
+                          round
+                        )}<tr
+                          class:current-row={page === 'practice' &&
+                            endIndex === i}
+                          class:game-start={i > 0 &&
+                            i %
+                              (round.family === 'field'
+                                ? 14
+                                : usaaIndoor
+                                  ? 10
+                                  : isUSAA
+                                    ? 6
+                                    : 4) ===
+                              0}
+                          ><th scope="row"
+                            ><button
+                              aria-label={`Edit ${unitLabel.toLowerCase()} ${i + 1}`}
+                              onclick={() => editEnd(i)}
+                              >{String(i + 1).padStart(
+                                2,
+                                '0'
+                              )}{#if end.committed}<span class="table-check"
+                                  ><Icon name="check" size={12} /></span
+                                >{/if}</button
+                            >{#if round.stations}<small class="station-row"
+                                >{endRound(session, i).distance}<br />{endRound(
+                                  session,
+                                  i
+                                ).targetDiameterCm} cm</small
+                              >{/if}</th
+                          >{#each es.arrows as a}<td
+                              ><span
+                                class:x-chip={a?.score === 'X'}
+                                class:empty-cell={!a}>{a?.score ?? '–'}</span
+                              ></td
+                            >{/each}<td class="cell-total"
+                            >{es.count ? es.total : '–'}</td
+                          >{#if isUSAA}<td>{es.count ? es.tens : '–'}</td
+                            >{/if}<td
+                            >{es.count
+                              ? usaaIndoor
+                                ? es.nines
+                                : es.xs
+                              : '–'}</td
+                          ><td class="running-total"
+                            >{es.count
+                              ? session.ends
+                                  .slice(0, i + 1)
+                                  .reduce(
+                                    (sum, e) => sum + endStats(e, round).total,
+                                    0
+                                  )
+                              : '–'}</td
+                          ></tr
+                        >{/each}</tbody
+                    ><tfoot
+                      ><tr
+                        ><th scope="row" colspan={round.arrowsPerEnd + 1}
+                          >{stats.complete ? 'FINAL SCORE' : 'ROUND TOTAL'}</th
+                        ><td>{stats.total}</td>{#if isUSAA}<td>{stats.tens}</td
+                          >{/if}<td>{usaaIndoor ? stats.nines : stats.xs}</td
+                        ><td>{stats.total}<small> / {stats.max}</small></td></tr
+                      ></tfoot
+                    >
+                  </table>
+                </div>
+                <div class="scorecard-footer">
+                  <span
+                    ><Icon name="info" size={15} />
+                    {round.ends}
+                    {unitLabel.toLowerCase()}s · {round.arrowsPerEnd} arrows each{round.scores.includes(
+                      'X'
+                    )
+                      ? ` · X = ${round.points('X')} points`
+                      : ''}</span
+                  ><button onclick={exportData}
+                    ><Icon name="download" size={16} /> Export JSON</button
+                  >
+                </div>
+              </section>
+            {/if}
           {/if}
           <section class="panel notes-panel">
             <div class="notes-heading">
