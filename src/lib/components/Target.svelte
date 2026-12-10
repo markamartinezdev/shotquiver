@@ -8,6 +8,7 @@
     shaftDiameterMm,
     onplace,
     onselect,
+    compactMargin = false,
   }: {
     round: RoundDefinition
     arrows: (Arrow | null)[]
@@ -16,6 +17,7 @@
     shaftDiameterMm: number
     onplace: (position: Position) => void
     onselect: (index: number) => void
+    compactMargin?: boolean
   } = $props()
   const shadowId = $props.id()
   let svg: SVGSVGElement
@@ -71,7 +73,7 @@
   <svg
     bind:this={svg}
     class="target"
-    viewBox="-125 -125 250 250"
+    viewBox={compactMargin ? '-100 -100 200 200' : '-125 -125 250 250'}
     role="img"
     aria-label={`${round.name}, ${layout.id} target, ${round.targetDiameterCm} cm. Use score buttons for keyboard scoring.`}
     onpointerdown={down}

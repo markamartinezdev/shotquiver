@@ -82,8 +82,15 @@
 }
 .floating-entry .mobile-target {
   display: block;
-  max-width: 380px;
+  max-width: 560px;
   margin: auto;
+}
+.floating-entry .mobile-target .target-surface {
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
 }
 @media (max-width: 740px) {
   .scoring-surface {
@@ -222,10 +229,13 @@
   }
   .floating-entry .placement-guide {
     padding: 0;
-    margin: 0;
+    margin: 0 -16px;
+    border: 0;
+    background: transparent;
   }
   .floating-entry .mobile-target {
-    max-width: min(100%, 45svh);
+    max-width: none;
+    width: 100%;
   }
   .floating-entry .mobile-shaft {
     font-size: 10px;

@@ -1132,6 +1132,7 @@
                     <p>Tap to place · drag a marker to adjust</p>
                     <div class="mobile-target">
                       <Target
+                        compactMargin
                         round={faceRound}
                         arrows={currentEnd.arrows}
                         {selected}
