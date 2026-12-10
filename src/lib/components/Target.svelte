@@ -83,7 +83,7 @@
   <svg
     bind:this={svg}
     class="target"
-    viewBox={compactMargin ? '-110 -110 220 220' : '-125 -125 250 250'}
+    viewBox={compactMargin ? '-104 -104 208 208' : '-125 -125 250 250'}
     role="img"
     aria-label={`${round.name}, ${layout.id} target, ${round.targetDiameterCm} cm. Use score buttons for keyboard scoring.`}
     onpointerdown={down}

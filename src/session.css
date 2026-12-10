@@ -302,7 +302,7 @@
     background: transparent;
   }
   .floating-entry .mobile-target .target-surface {
-    margin-block: 6px 8px;
+    margin-block: 2px 4px;
   }
   .floating-entry .mobile-target {
     max-width: none;
