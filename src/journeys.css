@@ -410,19 +410,23 @@
     font-size: 20px;
   }
   nav {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
   }
   nav button {
-    padding: 8px 2px;
-    min-width: 0;
+    flex: 1 0 auto;
+    padding: 8px 12px;
+    min-width: 78px;
     min-height: 54px;
     flex-direction: column;
     gap: 4px;
   }
   nav button span {
-    font-size: 9px;
+    font-size: 11px;
   }
   .journeys .panel {
     padding: 18px;
