@@ -3,7 +3,7 @@
   import { dashboardStats } from '../domain/dashboard'
   import { journeyStats, journeyRound } from '../domain/journeys'
   import { sessionRound } from '../domain/rounds'
-  import { sessionStats } from '../domain/scoring'
+  import { sessionDate, sessionStats } from '../domain/scoring'
   import Icon from './Icon.svelte'
   let {
     sessions,
@@ -92,7 +92,9 @@
       <span class="eyebrow">YOUR LAST SESSION</span>
       {#if last && lastStats}
         <h2>{sessionRound(last).name}</h2>
-        <p>{date(last.createdAt)} · {sessionRound(last).targetFace?.label}</p>
+        <p>
+          {date(sessionDate(last))} · {sessionRound(last).targetFace?.label}
+        </p>
         <div class="dashboard-score">
           <strong>{lastStats.total}</strong><span
             >/ {sessionRound(last).ends *
@@ -141,7 +143,7 @@
       </article>
       <article class="panel">
         <span>Shooting days</span><strong>{data.practiceDays}</strong><small
-          >Last 30 days · session start dates</small
+          >Last 30 days · session dates</small
         >
       </article>
     </div>
@@ -215,9 +217,7 @@
               cy={180 - (entry.stats.total / format.max) * 150}
               r="4"
               fill="currentColor"
-              ><title
-                >{date(entry.session.createdAt)}: {entry.stats.total}</title
-              ></circle
+              ><title>{date(entry.date)}: {entry.stats.total}</title></circle
             >{/each}</svg
         >
         <details>
@@ -225,7 +225,7 @@
           <ul class="dashboard-scores">
             {#each chart as entry}<li>
                 <button class="secondary" onclick={() => onopen(entry.session)}
-                  >{date(entry.session.createdAt)}
+                  >{date(entry.date)}
                   <strong>{entry.stats.total}/{format.max}</strong></button
                 >
               </li>{/each}

@@ -21,6 +21,7 @@ export interface Session {
   id: string
   roundId: string
   createdAt: string
+  completedAt?: string
   updatedAt: string
   notes: string
   shaftDiameterMm: number

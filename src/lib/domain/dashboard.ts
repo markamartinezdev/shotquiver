@@ -1,4 +1,4 @@
-import { sessionStats } from './scoring'
+import { sessionDate, sessionStats } from './scoring'
 import { sessionRound } from './rounds'
 import { matchesJourney } from './journeys'
 import type { Journey, Session } from './types'
@@ -12,12 +12,13 @@ export function dashboardStats(
     .map((session) => ({
       session,
       stats: sessionStats(session),
+      date: sessionDate(session),
       round: sessionRound(session),
     }))
     .filter((e) => e.stats.count > 0)
     .sort(
       (a, b) =>
-        b.session.createdAt.localeCompare(a.session.createdAt) ||
+        Date.parse(b.date) - Date.parse(a.date) ||
         a.session.id.localeCompare(b.session.id)
     )
   const active = journeys.filter((j) => !j.archived)
@@ -48,9 +49,7 @@ export function dashboardStats(
   cutoff.setDate(cutoff.getDate() - 29)
   cutoff.setHours(0, 0, 0, 0)
   const recent = entries.filter(
-    (e) =>
-      new Date(e.session.createdAt) >= cutoff &&
-      new Date(e.session.createdAt) <= now
+    (e) => new Date(e.date) >= cutoff && new Date(e.date) <= now
   )
   return {
     entries,
@@ -60,9 +59,7 @@ export function dashboardStats(
     completed: entries.filter((e) => e.stats.complete).length,
     recentArrows: recent.reduce((n, e) => n + e.stats.count, 0),
     practiceDays: new Set(
-      recent.map((e) =>
-        new Date(e.session.createdAt).toLocaleDateString('en-CA')
-      )
+      recent.map((e) => new Date(e.date).toLocaleDateString('en-CA'))
     ).size,
     formats: [...groups].map(([key, values]) => {
       const completed = values.filter((e) => e.stats.complete).reverse()

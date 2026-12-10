@@ -33,6 +33,8 @@
     endStats,
     firstOpenEnd,
     sessionStats,
+    sessionDate,
+    commitEnd,
     withArrow,
   } from './lib/domain/scoring'
   import {
@@ -448,8 +450,7 @@
   }
   function saveEnd() {
     if (!session || currentStats?.count !== round.arrowsPerEnd) return
-    const next = structuredClone(session)
-    next.ends[endIndex].committed = true
+    const next = commitEnd(session, endIndex)
     change(next)
     selected = null
     const open = next.ends.findIndex((e) => !e.committed)
@@ -856,7 +857,7 @@
                     ? 'Pick up where you left off, or look back at your practice.'
                     : page === 'equipment'
                       ? 'Manage the setups you use for practice and competition.'
-                      : `${date(session.createdAt)} · ${time(session.createdAt)}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
+                      : `${date(sessionDate(session))} · ${time(sessionDate(session))}${stats.complete ? ' · Completed round' : ' · Practice session'}`}
             </p>
           </div>
           {#if page !== 'journeys' && page !== 'equipment'}<button
@@ -1557,12 +1558,13 @@
             </div>
           </div>
           <div class="history-list">
-            {#each sessions as past}{@const ps = sessionStats(past)}
+            {#each [...sessions].sort((a, b) => Date.parse(sessionDate(b)) - Date.parse(sessionDate(a))) as past (past.id)}{@const ps =
+                sessionStats(past)}{@const loggedAt = sessionDate(past)}
               <article class="panel history-card">
                 <div class="history-icon"><Icon name="target" size={27} /></div>
                 <div class="history-description">
                   <span class="eyebrow"
-                    >{date(past.createdAt)} · {time(past.createdAt)}</span
+                    >{date(loggedAt)} · {time(loggedAt)}</span
                   >
                   <h2>{sessionRound(past).name}</h2>
                   {#if past.journeyId}<p>
@@ -1596,7 +1598,7 @@
                     /></button
                   ><button
                     class="icon-button"
-                    aria-label={`Delete session from ${date(past.createdAt)} at ${time(past.createdAt)}`}
+                    aria-label={`Delete session from ${date(loggedAt)} at ${time(loggedAt)}`}
                     onclick={() => removeSession(past)}
                     ><Icon name="trash" size={17} /></button
                   >

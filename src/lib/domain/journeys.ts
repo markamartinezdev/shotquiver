@@ -6,7 +6,7 @@ import {
   endRound,
   validateCustom,
 } from './rounds'
-import { createSession, endStats, sessionStats } from './scoring'
+import { createSession, endStats, sessionDate, sessionStats } from './scoring'
 import { validateEquipment } from './equipment'
 import type {
   Journey,
@@ -213,11 +213,16 @@ export function journeyStats(journey: Journey, sessions: Session[]) {
   const round = journeyRound(journey)
   const entries = sessions
     .filter((s) => s.journeyId === journey.id && matchesJourney(s, journey))
+    .map((session) => ({
+      session,
+      stats: sessionStats(session),
+      date: sessionDate(session),
+    }))
     .sort(
       (a, b) =>
-        a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)
+        Date.parse(a.date) - Date.parse(b.date) ||
+        a.session.id.localeCompare(b.session.id)
     )
-    .map((session) => ({ session, stats: sessionStats(session) }))
   const completed = entries.filter((e) => e.stats.complete)
   const scores = completed.map((e) => e.stats.total)
   const average = mean(scores)
@@ -297,7 +302,7 @@ export function journeyStats(journey: Journey, sessions: Session[]) {
           : completed.filter((e) => e.stats.total >= m.score)
       return {
         ...m,
-        reachedAt: hits[(m.requiredHits ?? 1) - 1]?.session.createdAt ?? null,
+        reachedAt: hits[(m.requiredHits ?? 1) - 1]?.date ?? null,
         hits: hits.length,
       }
     }),

@@ -7,7 +7,7 @@
     matchesJourney,
   } from '../domain/journeys'
   import { targetFaceOptions } from '../domain/rounds'
-  import { sessionStats } from '../domain/scoring'
+  import { sessionDate, sessionStats } from '../domain/scoring'
   import type {
     EquipmentSetup,
     Journey,
@@ -508,7 +508,7 @@
                     : chosenSessions.filter((id) => id !== s.id))}
               /><span
                 ><strong
-                  >{date(s.createdAt)} · {result.total} / {result.max}</strong
+                  >{date(sessionDate(s))} · {result.total} / {result.max}</strong
                 ><small
                   >{result.complete ? 'Complete' : 'In progress'} · {result.count}
                   arrows{previous
@@ -651,13 +651,13 @@
               r="4"
               class="chart-point"
               ><title
-                >{date(entry.session.createdAt)}: {entry.stats.total} / {stats.max}</title
+                >{date(entry.date)}: {entry.stats.total} / {stats.max}</title
               ></circle
             >{/each}
-          <text x="48" y="197"
-            >{date(stats.completed[0].session.createdAt)}</text
-          ><text x="580" y="197" text-anchor="end"
-            >{date(stats.completed.at(-1)!.session.createdAt)}</text
+          <text x="48" y="197">{date(stats.completed[0].date)}</text><text
+            x="580"
+            y="197"
+            text-anchor="end">{date(stats.completed.at(-1)!.date)}</text
           >
         </svg>
         <p class="journey-help">
@@ -824,7 +824,7 @@
         </p>{/if}{#each [...stats.entries].reverse() as entry}<article>
           <div>
             <strong
-              >{date(entry.session.createdAt)} · {entry.stats.total} / {stats.max}</strong
+              >{date(entry.date)} · {entry.stats.total} / {stats.max}</strong
             >
             <p>
               {entry.stats.complete ? 'Complete' : 'In progress'} · {entry.stats

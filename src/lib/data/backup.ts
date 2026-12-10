@@ -104,6 +104,9 @@ export function parseArchive(text: string): {
       s.notes.length > 10000 ||
       typeof s.createdAt !== 'string' ||
       !Number.isFinite(Date.parse(s.createdAt)) ||
+      (s.completedAt !== undefined &&
+        (typeof s.completedAt !== 'string' ||
+          !Number.isFinite(Date.parse(s.completedAt)))) ||
       typeof s.updatedAt !== 'string' ||
       !Number.isFinite(Date.parse(s.updatedAt)) ||
       !Number.isFinite(s.shaftDiameterMm) ||
@@ -159,6 +162,7 @@ export function parseArchive(text: string): {
       : {}),
     ...(s.fieldOrder ? { fieldOrder: [...s.fieldOrder] } : {}),
     createdAt: s.createdAt,
+    ...(s.completedAt !== undefined ? { completedAt: s.completedAt } : {}),
     updatedAt: s.updatedAt,
     notes: s.notes,
     shaftDiameterMm: s.shaftDiameterMm,

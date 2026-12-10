@@ -82,3 +82,28 @@ export function withArrow(
   next.updatedAt = new Date().toISOString()
   return next
 }
+
+export function sessionDate(session: Session): string {
+  return session.completedAt && session.ends.every((end) => end.committed)
+    ? session.completedAt
+    : session.createdAt
+}
+
+export function commitEnd(
+  session: Session,
+  index: number,
+  now = new Date()
+): Session {
+  const end = session.ends[index]
+  if (!end || end.arrows.some((arrow) => arrow === null))
+    throw new Error('Score every arrow before saving this end.')
+  const next = structuredClone(session)
+  next.ends[index].committed = true
+  if (
+    !end.committed &&
+    !next.completedAt &&
+    next.ends.every((end) => end.committed)
+  )
+    next.completedAt = now.toISOString()
+  return next
+}

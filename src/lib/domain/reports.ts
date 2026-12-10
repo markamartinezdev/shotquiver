@@ -38,10 +38,10 @@ export function sessionCsv(journey: Journey, sessions: Session[]) {
       'Notes',
     ],
   ]
-  for (const { session: s, stats: t } of stats.entries)
+  for (const { session: s, stats: t, date } of stats.entries)
     rows.push([
       journey.name,
-      s.createdAt,
+      date,
       s.context?.type ?? 'Unspecified',
       t.complete,
       t.total,
@@ -112,7 +112,8 @@ Journey focus: ${escape(journey.focus || 'Not recorded')}</p><small>Generated ${
       ({
         session: e,
         stats: t,
-      }) => `<article><h3>${escape(e.createdAt.slice(0, 10))} · ${escape(e.context?.type ?? 'Type not recorded')} · ${t.total}/${s.max} (${t.complete ? 'Complete' : 'Unfinished'})</h3><p>Arrows: ${t.count} · Average: ${numeric(t.count ? t.total / t.count : null)} · X: ${t.xs} · 10: ${t.tens} · 9: ${t.nines}
+        date,
+      }) => `<article><h3>${escape(new Date(date).toLocaleDateString())} · ${escape(e.context?.type ?? 'Type not recorded')} · ${t.total}/${s.max} (${t.complete ? 'Complete' : 'Unfinished'})</h3><p>Arrows: ${t.count} · Average: ${numeric(t.count ? t.total / t.count : null)} · X: ${t.xs} · 10: ${t.tens} · 9: ${t.nines}
 Equipment: ${escape(e.equipmentSetup?.name || e.context?.equipment || 'Not recorded')}
 Conditions: ${escape(e.context?.conditions || 'Not recorded')}
 Focus: ${escape(e.context?.focus || 'Not recorded')}
