@@ -1113,191 +1113,195 @@
                   onclick={() => (entryExpanded = false)}
                   ><Icon name="chevron" size={16} /> Minimize</button
                 >
-                <div class="station-details">
-                  {#if station && session.fieldOrder}
-                    <label
-                      >Course layout for target {endIndex + 1}
-                      <select
-                        aria-label="Field target layout"
-                        value={stationIndex}
-                        disabled={currentStats.count > 0}
-                        onchange={(e) =>
-                          setStation(Number(e.currentTarget.value))}
-                      >
-                        {#each round.stations ?? [] as st, index}
-                          {#if Math.floor(index / 14) === Math.floor(endIndex / 14)}<option
-                              value={index}
-                              disabled={index !== stationIndex &&
-                                session.ends[
-                                  session.fieldOrder.indexOf(index)
-                                ].arrows.some((a) => a !== null)}
-                              >{st.distance} · {st.targetDiameterCm} cm{st.instruction.startsWith(
-                                'Fan'
-                              )
-                                ? ' · Fan'
-                                : ''}</option
-                            >{/if}
-                        {/each}
-                      </select>
-                    </label>
-                    <p>
-                      {station.instruction} Adult distances. Choose layouts to match
-                      your course before scoring; used layouts are locked.
-                    </p>
-                  {:else}<p>
-                      {round.distance} · {round.targetDiameterCm} cm face
-                    </p>{/if}
-                </div>
-                <div class="mode-toggle" aria-label="Scoring mode">
-                  <button
-                    class:chosen={mode === 'buttons'}
-                    aria-pressed={mode === 'buttons'}
-                    onclick={() => (mode = 'buttons')}
-                    ><Icon name="keyboard" size={18} />Score buttons</button
-                  ><button
-                    class:chosen={mode === 'target'}
-                    aria-pressed={mode === 'target'}
-                    onclick={() => (mode = 'target')}
-                    ><Icon name="target" size={18} />Target placement</button
+                <div class="entry-scroll">
+                  <div class="station-details">
+                    {#if station && session.fieldOrder}
+                      <label
+                        >Course layout for target {endIndex + 1}
+                        <select
+                          aria-label="Field target layout"
+                          value={stationIndex}
+                          disabled={currentStats.count > 0}
+                          onchange={(e) =>
+                            setStation(Number(e.currentTarget.value))}
+                        >
+                          {#each round.stations ?? [] as st, index}
+                            {#if Math.floor(index / 14) === Math.floor(endIndex / 14)}<option
+                                value={index}
+                                disabled={index !== stationIndex &&
+                                  session.ends[
+                                    session.fieldOrder.indexOf(index)
+                                  ].arrows.some((a) => a !== null)}
+                                >{st.distance} · {st.targetDiameterCm} cm{st.instruction.startsWith(
+                                  'Fan'
+                                )
+                                  ? ' · Fan'
+                                  : ''}</option
+                              >{/if}
+                          {/each}
+                        </select>
+                      </label>
+                      <p>
+                        {station.instruction} Adult distances. Choose layouts to match
+                        your course before scoring; used layouts are locked.
+                      </p>
+                    {:else}<p>
+                        {round.distance} · {round.targetDiameterCm} cm face
+                      </p>{/if}
+                  </div>
+                  <div class="mode-toggle" aria-label="Scoring mode">
+                    <button
+                      class:chosen={mode === 'buttons'}
+                      aria-pressed={mode === 'buttons'}
+                      onclick={() => (mode = 'buttons')}
+                      ><Icon name="keyboard" size={18} />Score buttons</button
+                    ><button
+                      class:chosen={mode === 'target'}
+                      aria-pressed={mode === 'target'}
+                      onclick={() => (mode = 'target')}
+                      ><Icon name="target" size={18} />Target placement</button
+                    >
+                  </div>
+                  <div
+                    class="arrow-row"
+                    style={`grid-template-columns:repeat(${Math.min(round.arrowsPerEnd, 6)},1fr)`}
                   >
-                </div>
-                <div
-                  class="arrow-row"
-                  style={`grid-template-columns:repeat(${Math.min(round.arrowsPerEnd, 6)},1fr)`}
-                >
-                  {#each currentStats.arrows as arrow, i}<button
-                      class="arrow-slot"
-                      class:filled={arrow !== null}
-                      class:x-score={arrow?.score === 'X'}
-                      class:selected={selected === i}
-                      class:next={nextSlot === i && selected === null}
-                      aria-label={`Arrow ${i + 1}: ${arrow ? (arrow.score === 'M' ? 'Miss' : arrow.score) : 'not scored'}. Select to edit.`}
-                      aria-pressed={selected === i}
-                      onclick={() => (selected = selected === i ? null : i)}
-                      ><span>ARROW {i + 1}</span><strong
-                        >{arrow?.score ?? '–'}</strong
-                      ></button
-                    >{/each}
-                </div>
-                <div class="entry-instruction">
-                  <span
-                    >{selected !== null
-                      ? `Editing arrow ${selected + 1}`
-                      : nextSlot < 0
-                        ? 'All arrows in. Ready to save.'
-                        : `Score arrow ${nextSlot + 1}`}</span
-                  >{#if selected !== null}<button
-                      onclick={() => (selected = null)}>Cancel edit</button
-                    >{:else}<span class="muted"
-                      >{currentStats.count} / {round.arrowsPerEnd}</span
-                    >{/if}
-                </div>
-                {#if mode === 'buttons'}
-                  <div class="score-pad">
-                    {#each round.scores as value}<button
-                        class="score-button"
-                        class:score-x={value === 'X'}
-                        class:score-five={value === String(round.maxArrowScore)}
-                        class:score-miss={value === 'M'}
-                        disabled={nextSlot < 0}
-                        onclick={() => score(value)}
-                        aria-label={`Score ${value === 'M' ? 'Miss' : value}`}
-                        ><strong>{value === 'M' ? 'Miss' : value}</strong><span
-                          >{value === 'X'
-                            ? `${round.points('X')} POINTS`
-                            : value === 'M'
-                              ? '0 POINTS'
-                              : `${value} POINT${value === '1' ? '' : 'S'}`}</span
+                    {#each currentStats.arrows as arrow, i}<button
+                        class="arrow-slot"
+                        class:filled={arrow !== null}
+                        class:x-score={arrow?.score === 'X'}
+                        class:selected={selected === i}
+                        class:next={nextSlot === i && selected === null}
+                        aria-label={`Arrow ${i + 1}: ${arrow ? (arrow.score === 'M' ? 'Miss' : arrow.score) : 'not scored'}. Select to edit.`}
+                        aria-pressed={selected === i}
+                        onclick={() => (selected = selected === i ? null : i)}
+                        ><span>ARROW {i + 1}</span><strong
+                          >{arrow?.score ?? '–'}</strong
                         ></button
                       >{/each}
                   </div>
-                {:else}
-                  <div class="placement-guide">
-                    <span class="placement-icon"
-                      ><Icon name="target" size={28} /></span
-                    >
-                    <h3>
-                      {selected !== null
-                        ? 'Put it right where it landed.'
-                        : 'Find your mark.'}
-                    </h3>
-                    <p>Tap to place · drag a marker to adjust</p>
-                    <div class="mobile-target">
-                      <Target
-                        compactMargin
-                        round={faceRound}
-                        arrows={currentEnd.arrows}
-                        {selected}
-                        interactive
-                        shaftDiameterMm={session.shaftDiameterMm}
-                        onplace={place}
-                        onselect={(i) => (selected = i)}
-                      />{#if session.equipmentSetup?.arrowDiameterMm != null}
-                        <span class="mobile-shaft"
-                          >Shaft diameter: {session.shaftDiameterMm} mm</span
-                        >
-                      {:else}<label class="mobile-shaft"
-                          >Shaft diameter <input
-                            type="number"
-                            min="0"
-                            max="15"
-                            step="0.1"
-                            value={session.shaftDiameterMm}
-                            onchange={(e) => setShaft(e.currentTarget)}
-                            aria-label="Arrow shaft diameter in millimeters"
-                          /> mm</label
-                        >{/if}
-                    </div>
-                  </div>
-                {/if}
-                {#if selected !== null}<div class="edit-tools">
+                  <div class="entry-instruction">
                     <span
-                      >{selectedArrow?.position
-                        ? 'Fine-tune · 1 mm steps'
-                        : 'Choose a score or place on target'}</span
-                    >{#if selectedArrow?.position}<div class="nudge-buttons">
-                        <button
-                          aria-label="Move arrow left 1 mm"
-                          onclick={() => nudge(-1, 0)}>←</button
-                        ><button
-                          aria-label="Move arrow up 1 mm"
-                          onclick={() => nudge(0, -1)}>↑</button
-                        ><button
-                          aria-label="Move arrow down 1 mm"
-                          onclick={() => nudge(0, 1)}>↓</button
-                        ><button
-                          aria-label="Move arrow right 1 mm"
-                          onclick={() => nudge(1, 0)}>→</button
-                        >
-                      </div>{/if}<button
-                      class="text-danger"
-                      onclick={removeArrow}>Clear arrow</button
+                      >{selected !== null
+                        ? `Editing arrow ${selected + 1}`
+                        : nextSlot < 0
+                          ? 'All arrows in. Ready to save.'
+                          : `Score arrow ${nextSlot + 1}`}</span
+                    >{#if selected !== null}<button
+                        onclick={() => (selected = null)}>Cancel edit</button
+                      >{:else}<span class="muted"
+                        >{currentStats.count} / {round.arrowsPerEnd}</span
+                      >{/if}
+                  </div>
+                  {#if mode === 'buttons'}
+                    <div class="score-pad">
+                      {#each round.scores as value}<button
+                          class="score-button"
+                          class:score-x={value === 'X'}
+                          class:score-five={value ===
+                            String(round.maxArrowScore)}
+                          class:score-miss={value === 'M'}
+                          disabled={nextSlot < 0}
+                          onclick={() => score(value)}
+                          aria-label={`Score ${value === 'M' ? 'Miss' : value}`}
+                          ><strong>{value === 'M' ? 'Miss' : value}</strong
+                          ><span
+                            >{value === 'X'
+                              ? `${round.points('X')} POINTS`
+                              : value === 'M'
+                                ? '0 POINTS'
+                                : `${value} POINT${value === '1' ? '' : 'S'}`}</span
+                          ></button
+                        >{/each}
+                    </div>
+                  {:else}
+                    <div class="placement-guide">
+                      <span class="placement-icon"
+                        ><Icon name="target" size={28} /></span
+                      >
+                      <h3>
+                        {selected !== null
+                          ? 'Put it right where it landed.'
+                          : 'Find your mark.'}
+                      </h3>
+                      <p>Tap to place · drag a marker to adjust</p>
+                      <div class="mobile-target">
+                        <Target
+                          compactMargin
+                          round={faceRound}
+                          arrows={currentEnd.arrows}
+                          {selected}
+                          interactive
+                          shaftDiameterMm={session.shaftDiameterMm}
+                          onplace={place}
+                          onselect={(i) => (selected = i)}
+                        />{#if session.equipmentSetup?.arrowDiameterMm != null}
+                          <span class="mobile-shaft"
+                            >Shaft diameter: {session.shaftDiameterMm} mm</span
+                          >
+                        {:else}<label class="mobile-shaft"
+                            >Shaft diameter <input
+                              type="number"
+                              min="0"
+                              max="15"
+                              step="0.1"
+                              value={session.shaftDiameterMm}
+                              onchange={(e) => setShaft(e.currentTarget)}
+                              aria-label="Arrow shaft diameter in millimeters"
+                            /> mm</label
+                          >{/if}
+                      </div>
+                    </div>
+                  {/if}
+                  {#if selected !== null}<div class="edit-tools">
+                      <span
+                        >{selectedArrow?.position
+                          ? 'Fine-tune · 1 mm steps'
+                          : 'Choose a score or place on target'}</span
+                      >{#if selectedArrow?.position}<div class="nudge-buttons">
+                          <button
+                            aria-label="Move arrow left 1 mm"
+                            onclick={() => nudge(-1, 0)}>←</button
+                          ><button
+                            aria-label="Move arrow up 1 mm"
+                            onclick={() => nudge(0, -1)}>↑</button
+                          ><button
+                            aria-label="Move arrow down 1 mm"
+                            onclick={() => nudge(0, 1)}>↓</button
+                          ><button
+                            aria-label="Move arrow right 1 mm"
+                            onclick={() => nudge(1, 0)}>→</button
+                          >
+                        </div>{/if}<button
+                        class="text-danger"
+                        onclick={removeArrow}>Clear arrow</button
+                      >
+                    </div>{/if}
+                  {#if round.scoreEnd}
+                    <p class="spot-guidance" role="status">
+                      {#if currentStats.penalties}<strong
+                          >{currentStats.penalties} same-spot {currentStats.penalties ===
+                          1
+                            ? 'arrow scores'
+                            : 'arrows score'} Miss.</strong
+                        > Only the lowest arrow on each spot counts. Moving an arrow
+                        recalculates the penalty.
+                      {:else}One arrow per spot. Plotted arrows on the same spot
+                        keep only the lowest score; the others become misses.{/if}
+                      Enter final judged scores when using buttons.
+                    </p>
+                  {/if}
+                  <div class="end-summary">
+                    <span>This {unitLabel.toLowerCase()}</span><strong
+                      >{currentStats.total}<small>
+                        / {round.arrowsPerEnd * round.maxArrowScore}</small
+                      ></strong
+                    ><span class="end-xs"
+                      >{isUSAA
+                        ? `${currentStats.tens} 10s · ${usaaIndoor ? `${currentStats.nines} 9s` : `${currentStats.xs} X`}`
+                        : `${currentStats.xs} X`}</span
                     >
-                  </div>{/if}
-                {#if round.scoreEnd}
-                  <p class="spot-guidance" role="status">
-                    {#if currentStats.penalties}<strong
-                        >{currentStats.penalties} same-spot {currentStats.penalties ===
-                        1
-                          ? 'arrow scores'
-                          : 'arrows score'} Miss.</strong
-                      > Only the lowest arrow on each spot counts. Moving an arrow
-                      recalculates the penalty.
-                    {:else}One arrow per spot. Plotted arrows on the same spot
-                      keep only the lowest score; the others become misses.{/if}
-                    Enter final judged scores when using buttons.
-                  </p>
-                {/if}
-                <div class="end-summary">
-                  <span>This {unitLabel.toLowerCase()}</span><strong
-                    >{currentStats.total}<small>
-                      / {round.arrowsPerEnd * round.maxArrowScore}</small
-                    ></strong
-                  ><span class="end-xs"
-                    >{isUSAA
-                      ? `${currentStats.tens} 10s · ${usaaIndoor ? `${currentStats.nines} 9s` : `${currentStats.xs} X`}`
-                      : `${currentStats.xs} X`}</span
-                  >
+                  </div>
                 </div>
                 <div class="entry-actions">
                   <button
@@ -1329,7 +1333,10 @@
               aria-controls="score-entry"
               aria-expanded={entryExpanded}
               onclick={() => (entryExpanded = true)}
-              ><Icon name="keyboard" size={19} />{`Score ${unitLabel.toLowerCase()} ${endIndex + 1}`}</button
+              ><Icon
+                name="keyboard"
+                size={19}
+              />{`Score ${unitLabel.toLowerCase()} ${endIndex + 1}`}</button
             >
             <div class="review-tabs" aria-label="End review view">
               <button
