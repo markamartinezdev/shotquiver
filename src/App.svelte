@@ -51,7 +51,7 @@
     Journey,
   } from './lib/domain/types'
 
-  type Page = 'home' | 'practice' | 'scorecard' | 'history' | 'journeys'
+  type Page = 'home' | 'practice' | 'history' | 'journeys'
   type InstallPrompt = Event & {
     prompt: () => Promise<void>
     userChoice: Promise<{ outcome: string }>
@@ -71,7 +71,7 @@
   let reviewEnd = $state(0)
   let entryPanel: HTMLElement | undefined = $state()
   let mobileScreen = $state(false)
-  const scoringPage = $derived(page === 'practice' || page === 'scorecard')
+  const scoringPage = $derived(page === 'practice')
 
   $effect(() => {
     if (
@@ -386,7 +386,7 @@
     selected = null
     const open = next.ends.findIndex((e) => !e.committed)
     if (open < 0) {
-      page = 'scorecard'
+      reviewView = 'scorecard'
       entryExpanded = false
       notify('Round complete. Great work on the line.')
     } else {
@@ -636,7 +636,7 @@
     >
     <span class="nav-caption">YOUR SHOOTING JOURNAL</span>
     <nav aria-label="Main navigation">
-      {#each [{ id: 'home', icon: 'home', name: 'Home' }, { id: 'practice', icon: 'target', name: 'Practice' }, { id: 'scorecard', icon: 'grid', name: 'Scorecard' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
+      {#each [{ id: 'home', icon: 'home', name: 'Home' }, { id: 'practice', icon: 'target', name: 'Practice' }, { id: 'journeys', icon: 'chart', name: 'Journeys' }, { id: 'history', icon: 'history', name: 'Session history' }] as item}
         <button
           class:active={page === item.id}
           aria-current={page === item.id ? 'page' : undefined}
@@ -675,11 +675,9 @@
             ? 'Home'
             : page === 'practice'
               ? 'Practice'
-              : page === 'scorecard'
-                ? 'Scorecard'
-                : page === 'journeys'
-                  ? 'Journeys'
-                  : 'Session history'}</strong
+              : page === 'journeys'
+                ? 'Journeys'
+                : 'Session history'}</strong
         >
       </div>
       <div class="save-status" aria-live="polite">
@@ -745,11 +743,9 @@
                 ? 'Your next arrow starts here.'
                 : page === 'practice'
                   ? 'A good day to shoot.'
-                  : page === 'scorecard'
-                    ? 'Your round, arrow by arrow.'
-                    : page === 'journeys'
-                      ? 'Practice with a purpose.'
-                      : 'The work behind the progress.'}
+                  : page === 'journeys'
+                    ? 'Practice with a purpose.'
+                    : 'The work behind the progress.'}
             </h1>
             <p>
               {page === 'home'
