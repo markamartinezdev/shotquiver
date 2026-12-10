@@ -258,9 +258,12 @@
   }
   .floating-entry .placement-guide {
     padding: 0;
-    margin: 0 -12px;
+    margin: 0 -8px;
     border: 0;
     background: transparent;
+  }
+  .floating-entry .mobile-target .target-surface {
+    margin-block: 4px 6px;
   }
   .floating-entry .mobile-target {
     max-width: none;
